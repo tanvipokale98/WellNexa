@@ -14,15 +14,18 @@ import {
   YAxis,
 } from 'recharts'
 import { Card, Pill } from '../components/ui'
-import { useWellness } from '../state/WellnessContext'
+import { useWellness } from '../state/wellnessContext'
 
 export default function History() {
-  const { history } = useWellness()
+  const { history, loading, error } = useWellness()
 
-  const average = Math.round(
+  const average = history.length ? Math.round(
     history.reduce((sum, item) => sum + item.stressScore, 0) /
       history.length,
-  )
+  ) : 0
+  const highest = history.length
+    ? Math.max(...history.map((item) => item.stressScore))
+    : 0
 
   const chartData = history
     .slice(0, 7)
@@ -44,33 +47,35 @@ export default function History() {
         </div>
       </section>
 
+      {error && <p role="alert">{error}</p>}
+
       <div className="summary-cards">
         <Card>
           <span>Average stress</span>
-          <strong>{average}</strong>
+          <strong>{history.length ? average : '-'}</strong>
           <p>
-            <TrendingUp size={15} /> 5% from last week
+            <TrendingUp size={15} /> Saved-record average
           </p>
         </Card>
 
         <Card>
           <span>Highest</span>
           <strong>
-            {Math.max(...history.map((item) => item.stressScore))}
+            {history.length ? highest : '-'}
           </strong>
           <p>
-            <TrendingDown size={15} /> A chance to reset
+            <TrendingDown size={15} /> Highest saved score
           </p>
         </Card>
 
         <Card>
           <span>Assessments</span>
-          <strong>{Math.max(12, history.length)}</strong>
+            <strong>{history.length}</strong>
           <p>In your wellness record</p>
         </Card>
       </div>
 
-      <Card className="history-chart">
+      {history.length > 0 && <Card className="history-chart">
         <div className="card-heading">
           <div>
             <p className="eyebrow">WELLNESS TREND</p>
@@ -155,7 +160,7 @@ export default function History() {
             </AreaChart>
           </ResponsiveContainer>
         </div>
-      </Card>
+      </Card>}
 
       <Card className="history-list">
         <div className="card-heading">
@@ -173,6 +178,12 @@ export default function History() {
             <span>Emotion</span>
             <span></span>
           </div>
+
+          {!history.length && (
+            <p className="muted" role="status">
+              {loading ? 'Loading your assessments...' : 'No assessments saved yet.'}
+            </p>
+          )}
 
           {history.map((item) => (
             <button

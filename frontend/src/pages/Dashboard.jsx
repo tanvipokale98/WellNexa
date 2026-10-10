@@ -21,8 +21,8 @@ import {
   YAxis,
 } from 'recharts'
 import { useNavigate } from 'react-router-dom'
-import { trendData, recommendations, initialAssessment } from '../data/mockData'
-import { useWellness } from '../state/WellnessContext'
+import { recommendations } from '../data/mockData'
+import { useWellness } from '../state/wellnessContext'
 import { Button, Card, Pill, ScoreRing } from '../components/ui'
 
 const signalIcons = [Camera, Mic, Brain, CalendarDays]
@@ -31,30 +31,17 @@ const recIcons = [Wind, Sparkles, Coffee, Activity]
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { latestAssessment: assessment } = useWellness()
-
-  const safeAssessment = assessment ?? initialAssessment
-
-  const stressScore = Number.isFinite(safeAssessment?.stressScore)
-    ? safeAssessment.stressScore
-    : initialAssessment.stressScore
-
-  const stressLevel =
-    safeAssessment?.stressLevel ?? initialAssessment.stressLevel
-
-  const primaryEmotion =
-    safeAssessment?.primaryEmotion ?? initialAssessment.primaryEmotion
-
-  const secondaryEmotion =
-    safeAssessment?.secondaryEmotion ?? initialAssessment.secondaryEmotion
-
-  const emotionList =
-    Array.isArray(safeAssessment?.emotions) && safeAssessment.emotions.length
-      ? safeAssessment.emotions
-      : initialAssessment.emotions
-
-  const lastAssessed =
-    safeAssessment?.completedAt ?? initialAssessment.completedAt
+  const { profile, latestAssessment: assessment, history, loading, error } = useWellness()
+  const trendData = history.slice(0, 7).reverse().map((item) => ({
+    day: item.shortDate,
+    score: item.stressScore,
+  }))
+  const stressScore = assessment?.stressScore ?? 0
+  const stressLevel = assessment?.stressLevel ?? 'No data'
+  const previousAssessment = history[1]
+  const scoreChange = previousAssessment
+    ? assessment.stressScore - previousAssessment.stressScore
+    : null
 
   return (
     <>
@@ -62,7 +49,7 @@ export default function Dashboard() {
         <div>
           <p className="overline">YOUR WELLNESS SPACE</p>
           <h1>
-            Good afternoon, Tanvi <span aria-hidden="true">👋</span>
+            Welcome{profile?.displayName ? `, ${profile.displayName}` : ''}
           </h1>
           <p>Here’s an overview of your recent well-being assessments.</p>
         </div>
@@ -72,6 +59,8 @@ export default function Dashboard() {
         </Button>
       </section>
 
+      {error && <p role="alert">{error}</p>}
+
       <div className="dashboard-grid">
         <Card className="stress-card">
           <div className="card-heading">
@@ -80,32 +69,34 @@ export default function Dashboard() {
               <h2>How you’re doing</h2>
             </div>
 
-            <Pill tone="rose">{stressLevel}</Pill>
+            <Pill tone={stressLevel === 'High' ? 'rose' : 'amber'}>{stressLevel}</Pill>
           </div>
 
           <div className="stress-card__content">
-            <ScoreRing score={stressScore} />
+            {assessment ? <ScoreRing score={stressScore} /> : <strong>--</strong>}
 
             <div className="stress-card__copy">
               <p className="stress-level">{stressLevel}</p>
 
-              <p className="delta">
-                <ArrowUpRight size={16} /> 8%{' '}
-                <span>compared with your previous assessment</span>
-              </p>
+              {scoreChange !== null && (
+                <p className="delta">
+                  {scoreChange > 0 ? <ArrowUpRight size={16} /> : null}
+                  <span>{Math.abs(scoreChange)} points {scoreChange > 0 ? 'above' : scoreChange < 0 ? 'below' : 'equal to'} your previous assessment</span>
+                </p>
+              )}
 
               <div className="assessed-at">
                 <CalendarDays size={15} />
                 <span>
                   <b>Last assessed</b>
-                  {lastAssessed}
+                  {assessment?.completedAt ?? (loading ? 'Loading...' : 'No assessments yet')}
                 </span>
               </div>
             </div>
           </div>
 
           <p className="disclaimer">
-            <Sparkles size={13} /> AI-based wellness estimate
+            <Sparkles size={13} /> Rule-based reflection and context estimate
           </p>
         </Card>
 
@@ -120,14 +111,14 @@ export default function Dashboard() {
           </div>
 
           <div className="emotion-head">
-            <strong>{primaryEmotion}</strong>
+            <strong>{assessment?.primaryEmotion ?? 'No assessment yet'}</strong>
             <span>
-              Secondary&nbsp; <b>{secondaryEmotion}</b>
+              Secondary&nbsp; <b>{assessment?.secondaryEmotion ?? 'Not available'}</b>
             </span>
           </div>
 
           <div className="emotion-bars">
-            {emotionList.map((item) => (
+            {(assessment?.emotions ?? []).map((item) => (
               <div className="meter-row" key={item.name}>
                 <span>{item.name}</span>
 
@@ -148,12 +139,12 @@ export default function Dashboard() {
               <h2>Assessment signals</h2>
             </div>
 
-            <Pill tone="green">4 of 4</Pill>
+            <Pill tone="green">{assessment ? '2 of 2' : '0 of 2'}</Pill>
           </div>
 
           <div className="signal-list">
-            {signalLabels.map((label, index) => {
-              const Icon = signalIcons[index]
+            {signalLabels.slice(2).map((label, index) => {
+              const Icon = signalIcons[index + 2]
 
               return (
                 <div className="signal" key={label}>
@@ -164,7 +155,7 @@ export default function Dashboard() {
                   <span>{label}</span>
 
                   <small>
-                    Analyzed <b>✓</b>
+                    {assessment ? 'Included' : 'Waiting'} <b>{assessment ? '✓' : '·'}</b>
                   </small>
                 </div>
               )
@@ -172,16 +163,16 @@ export default function Dashboard() {
           </div>
 
           <p className="signals-footer">
-            All available signals are included in this estimate.
+            Estimates use written reflection and context only.
           </p>
         </Card>
 
         <Card className="chart-card">
           <div className="card-heading">
             <div>
-              <p className="eyebrow">PAST 7 ASSESSMENTS</p>
+              <p className="eyebrow">YOUR RECORD</p>
               <h2>Stress trend</h2>
-              <p className="muted">Your assessment scores over time</p>
+              <p className="muted">Your saved assessment scores</p>
             </div>
 
             <button
@@ -192,7 +183,7 @@ export default function Dashboard() {
             </button>
           </div>
 
-          <div className="trend-chart">
+          {trendData.length ? <div className="trend-chart">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={trendData}
@@ -260,7 +251,7 @@ export default function Dashboard() {
                 />
               </LineChart>
             </ResponsiveContainer>
-          </div>
+          </div> : <p className="muted">{loading ? 'Loading your history...' : 'Your saved assessments will appear here.'}</p>}
         </Card>
 
         <Card className="insights-card">
@@ -269,14 +260,13 @@ export default function Dashboard() {
           </div>
 
           <div>
-            <p className="eyebrow">AI INSIGHTS</p>
-            <h2>A small moment of support</h2>
+            <p className="eyebrow">LATEST CHECK-IN</p>
+            <h2>{assessment ? 'A small moment of support' : 'Your check-in starts here'}</h2>
 
             <p>
-              Your recent assessments indicate elevated stress compared with
-              your weekly average. Your strongest contributing signals were
-              high workload, anxiety-related language, and elevated voice
-              arousal.
+              {assessment
+                ? `Your estimate was ${assessment.stressLevel.toLowerCase()} (${assessment.stressScore}/100), based on your reflection and reported context. ${assessment.text.indicators.join(', ')}.`
+                : 'Complete a check-in to see your score and the factors it used.'}
             </p>
 
             <button

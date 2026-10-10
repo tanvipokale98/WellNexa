@@ -14,20 +14,9 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
-import {
-  defaultReflection,
-  initialAssessment,
-} from '../data/mockData'
+import { useWellness } from '../state/wellnessContext'
 
-import {
-  analyzeContext,
-  analyzeFace,
-  analyzeText,
-  analyzeVoice,
-  runAssessment,
-} from '../services/assessmentService'
-
-import { useWellness } from '../state/WellnessContext'
+import { analyzeText, runAssessment } from '../services/assessmentService'
 
 import {
   Button,
@@ -76,8 +65,8 @@ const steps = [
 
 const initialContext = {
   userType: 'Student',
-  situation: 'Exam',
-  workload: 8,
+  situation: 'Normal',
+  workload: 5,
   sleepQuality: 'Average',
 }
 
@@ -88,7 +77,7 @@ const initialContext = {
 
 export default function Assessment() {
   const navigate = useNavigate()
-  const { saveAssessment } = useWellness()
+  const { saveAssessment, error: apiError } = useWellness()
 
   const [activeStep, setActiveStep] = useState(1)
 
@@ -106,58 +95,17 @@ export default function Assessment() {
 
   const [textState, setTextState] = useState('ready')
 
-  const [reflection, setReflection] =
-    useState(defaultReflection)
+  const [reflection, setReflection] = useState('')
+  const [textAnalysis, setTextAnalysis] = useState(null)
 
   const [context, setContext] =
     useState(initialContext)
 
   const [isRunning, setIsRunning] =
     useState(false)
+  const [requestError, setRequestError] = useState('')
 
-  const [processingLabel, setProcessingLabel] =
-    useState('Combining multimodal signals...')
-
-
-  /* =========================================================
-     VOICE RECORDING TIMER
-  ========================================================= */
-
-  useEffect(() => {
-    if (voiceState !== 'recording') {
-      return undefined
-    }
-
-    setSeconds(0)
-
-    const interval = setInterval(() => {
-      setSeconds((current) => current + 1)
-    }, 1000)
-
-    const finish = setTimeout(async () => {
-      setVoiceState('analyzing')
-
-      try {
-        await analyzeVoice()
-
-        setVoiceState('complete')
-
-        setComplete((current) => ({
-          ...current,
-          voice: true,
-        }))
-      } catch (error) {
-        console.error('Voice analysis failed:', error)
-
-        setVoiceState('ready')
-      }
-    }, 5000)
-
-    return () => {
-      clearInterval(interval)
-      clearTimeout(finish)
-    }
-  }, [voiceState])
+  const [processingLabel] = useState('Scoring your reflection and context...')
 
 
   /* =========================================================
@@ -190,8 +138,6 @@ export default function Assessment() {
 
     try {
       setFaceState('analyzing')
-
-      await analyzeFace()
 
       setFaceState('complete')
 
@@ -226,8 +172,8 @@ export default function Assessment() {
       return
     }
 
-    setSeconds(0)
-    setVoiceState('recording')
+    setVoiceState('complete')
+    setComplete((current) => ({ ...current, voice: true }))
   }
 
 
@@ -252,9 +198,11 @@ export default function Assessment() {
     }
 
     try {
+      setRequestError('')
       setTextState('analyzing')
 
-      await analyzeText(reflection)
+      const result = await analyzeText(reflection)
+      setTextAnalysis(result)
 
       setTextState('complete')
 
@@ -264,6 +212,7 @@ export default function Assessment() {
       }))
     } catch (error) {
       console.error('Text analysis failed:', error)
+      setRequestError(error.message)
 
       setTextState('ready')
     }
@@ -272,6 +221,7 @@ export default function Assessment() {
 
   const resetText = () => {
     setTextState('ready')
+    setTextAnalysis(null)
 
     setComplete((current) => ({
       ...current,
@@ -284,21 +234,10 @@ export default function Assessment() {
      CONTEXT
   ========================================================= */
 
-  const submitContext = async (event) => {
+  const submitContext = (event) => {
     event.preventDefault()
-
-    try {
-      await analyzeContext(context)
-
-      setComplete((current) => ({
-        ...current,
-        context: true,
-      }))
-
-      moveTo(5)
-    } catch (error) {
-      console.error('Context analysis failed:', error)
-    }
+    setComplete((current) => ({ ...current, context: true }))
+    moveTo(5)
   }
 
 
@@ -308,28 +247,12 @@ export default function Assessment() {
 
   const run = async () => {
     setIsRunning(true)
-
-    setProcessingLabel(
-      'Combining multimodal signals...'
-    )
-
-    setTimeout(() => {
-      setProcessingLabel(
-        'Analyzing your available signals...'
-      )
-    }, 950)
-
-    setTimeout(() => {
-      setProcessingLabel(
-        'Generating explanation and recommendations...'
-      )
-    }, 1950)
+    setRequestError('')
 
     try {
       const result = await runAssessment({
+        reflection,
         context,
-        completedAt: 'Just now',
-        shortDate: 'Today',
       })
 
       saveAssessment(result)
@@ -340,6 +263,7 @@ export default function Assessment() {
         'Assessment failed:',
         error
       )
+      setRequestError(error.message)
 
       setIsRunning(false)
     }
@@ -402,6 +326,10 @@ export default function Assessment() {
         </span>
 
       </section>
+
+      {(requestError || apiError) && (
+        <p role="alert">{requestError || apiError}</p>
+      )}
 
 
       {/* =====================================================
@@ -516,6 +444,7 @@ export default function Assessment() {
           {activeStep === 3 && (
             <TextStep
               state={textState}
+              textAnalysis={textAnalysis}
               reflection={reflection}
               setReflection={setReflection}
               onAnalyze={startText}
@@ -769,7 +698,7 @@ function FaceStep({
     }
 
 
-    startCamera()
+    void startCamera
 
 
     /* ========================================================
@@ -811,17 +740,15 @@ function FaceStep({
         <div>
 
           <p className="eyebrow">
-            STEP 1 · FACIAL SIGNALS
+            STEP 1 · OPTIONAL SIGNAL
           </p>
 
           <h2>
-            Let's read your expression
+            Facial analysis is not enabled
           </h2>
 
           <p>
-            Position your face inside the frame.
-            WellNexa will use visual expression
-            signals for this assessment.
+            This check-in uses your reflection and context only. Your camera is not accessed.
           </p>
 
         </div>
@@ -869,11 +796,7 @@ function FaceStep({
 
             <span className="camera-status__dot" />
 
-            {state === 'analyzing'
-              ? 'Analyzing expression signals...'
-              : done
-                ? 'Expression analyzed'
-                : 'Camera ready'}
+            {done ? 'Skipped, not analyzed' : 'Camera is not accessed'}
 
           </div>
 
@@ -927,9 +850,7 @@ function FaceStep({
             }
           >
 
-            {state === 'analyzing'
-              ? 'Analyzing...'
-              : 'Analyze expression'}
+            Skip facial analysis
 
           </button>
 
@@ -945,7 +866,7 @@ function FaceStep({
 
               <RotateCcw size={16} />
 
-              Retake
+              Skip facial analysis
 
             </button>
 
@@ -1007,9 +928,7 @@ function VoiceStep({
           </h2>
 
           <p>
-            Record a short 5–10 second sample.
-            Your microphone isn’t required for
-            this demo.
+            Voice analysis is not enabled. Your microphone is not accessed.
           </p>
 
         </div>
@@ -1070,9 +989,9 @@ function VoiceStep({
             <strong>
 
               {state === 'analyzing'
-                ? 'Analyzing voice characteristics...'
+                ? 'Voice analysis is not enabled'
                 : done
-                  ? 'Voice sample analyzed'
+                  ? 'Skipped, not analyzed'
                   : 'Ready when you are'}
 
             </strong>
@@ -1080,9 +999,7 @@ function VoiceStep({
 
             <span>
 
-              {done
-                ? 'Three vocal indicators were found'
-                : 'Keep it natural — a single sentence is enough.'}
+              No voice data is collected for this check-in.
 
             </span>
 
@@ -1097,20 +1014,6 @@ function VoiceStep({
 
         <LoadingDots
           label="Analyzing voice characteristics"
-        />
-
-      )}
-
-
-      {done && (
-
-        <SignalResult
-          title="Voice analysis complete"
-          items={
-            initialAssessment
-              .voice
-              .indicators
-          }
         />
 
       )}
@@ -1132,7 +1035,7 @@ function VoiceStep({
 
               <RotateCcw size={16} />
 
-              Record again
+              Voice analysis unavailable
 
             </Button>
 
@@ -1158,7 +1061,7 @@ function VoiceStep({
               ? 'Recording...'
               : state === 'analyzing'
                 ? 'Analyzing...'
-                : 'Start recording'}
+                : 'Skip voice analysis'}
 
           </Button>
 
@@ -1178,6 +1081,7 @@ function VoiceStep({
 
 function TextStep({
   state,
+  textAnalysis,
   reflection,
   setReflection,
   onAnalyze,
@@ -1265,11 +1169,7 @@ function TextStep({
 
         <SignalResult
           title="Text analysis complete"
-          items={
-            initialAssessment
-              .text
-              .indicators
-          }
+          items={textAnalysis?.indicators ?? []}
         />
 
       )}

@@ -6,6 +6,7 @@ import {
   ClipboardPlus,
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   Settings,
   UserRound,
@@ -14,8 +15,10 @@ import {
 import {
   NavLink,
   Outlet,
+  useNavigate,
   useLocation,
 } from 'react-router-dom'
+import { useWellness } from '../../state/wellnessContext'
 
 const links = [
   {
@@ -52,6 +55,18 @@ const pageNames = {
 export default function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { profile, logout } = useWellness()
+  const displayName = profile?.displayName ?? 'Loading profile'
+
+  const signOut = async () => {
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      console.error('Logout failed:', error)
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -113,8 +128,8 @@ export default function AppShell() {
             </span>
 
             <div>
-              <strong>Tanvi</strong>
-              <span>Student</span>
+              <strong>{displayName}</strong>
+              <span>{profile?.userType ?? ''}</span>
             </div>
 
             <Settings size={17} />
@@ -148,10 +163,18 @@ export default function AppShell() {
             <p className="eyebrow">
               {pageNames[location.pathname] || 'WellNexa'}
             </p>
-            <strong>Good afternoon, Tanvi</strong>
+            <strong>Welcome, {displayName}</strong>
           </div>
 
           <div className="topbar__actions">
+            <button
+              className="icon-button"
+              aria-label="Sign out"
+              onClick={signOut}
+              title="Sign out"
+            >
+              <LogOut size={18} />
+            </button>
             <button
               className="icon-button"
               aria-label="Notifications"
@@ -162,7 +185,7 @@ export default function AppShell() {
 
             <div className="topbar__user">
               <span className="avatar">T</span>
-              <span>Tanvi</span>
+              <span>{displayName}</span>
             </div>
           </div>
         </header>

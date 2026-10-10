@@ -12,7 +12,7 @@ import {
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { recommendations } from '../data/mockData'
-import { useWellness } from '../state/WellnessContext'
+import { useWellness } from '../state/wellnessContext'
 import {
   Button,
   Card,
@@ -23,12 +23,29 @@ import {
 const icons = [Wind, ListChecks, Coffee, Lightbulb]
 
 export default function Results() {
-  const { latestAssessment: result } = useWellness()
+  const { latestAssessment: result, loading, error } = useWellness()
   const [completed, setCompleted] = useState([])
   const navigate = useNavigate()
 
   const startNew = () =>
     navigate('/assessment', { state: { fresh: true } })
+
+  if (loading) {
+    return <p role="status">Loading your saved assessment...</p>
+  }
+
+  if (!result) {
+    return (
+      <section className="page-hero results-hero">
+        <div>
+          <p className="overline">NO SAVED ASSESSMENT</p>
+          <h1>Start with a check-in</h1>
+          <p>{error || 'Your saved result will appear here after your first assessment.'}</p>
+        </div>
+        <Button onClick={startNew}>Start assessment</Button>
+      </section>
+    )
+  }
 
   return (
     <>
@@ -66,7 +83,7 @@ export default function Results() {
           </p>
 
           <span className="result-estimate">
-            <Sparkles size={15} /> AI-based wellness estimate
+            <Sparkles size={15} /> Rule-based reflection and context estimate
           </span>
         </div>
       </Card>
@@ -115,7 +132,7 @@ export default function Results() {
           <div className="card-heading">
             <div>
               <p className="eyebrow">
-                ILLUSTRATIVE CONTRIBUTION VIEW
+                SCORING FACTORS
               </p>
               <h2>
                 Why did WellNexa reach this assessment?
@@ -150,21 +167,11 @@ export default function Results() {
           </div>
 
           <div className="signal-takeaways">
-            <p>
-              <Check size={15} /> High reported workload
-            </p>
-
-            <p>
-              <Check size={15} /> Anxiety-related language in response
-            </p>
-
-            <p>
-              <Check size={15} /> Elevated vocal arousal
-            </p>
-
-            <p>
-              <Check size={15} /> Fear/sadness facial indicators
-            </p>
+            <p><Check size={15} /> Workload: {result.context.workload}/10</p>
+            <p><Check size={15} /> Sleep quality: {result.context.sleepQuality}</p>
+            {result.text.indicators.map((indicator) => (
+              <p key={indicator}><Check size={15} /> {indicator}</p>
+            ))}
           </div>
         </Card>
       </div>
@@ -175,7 +182,7 @@ export default function Results() {
             <p className="overline">
               NEXT, TAKE ONE SMALL STEP
             </p>
-            <h2>Personalized recommendations</h2>
+            <h2>Wellness suggestions</h2>
             <p>
               Based on your current assessment and context
             </p>
