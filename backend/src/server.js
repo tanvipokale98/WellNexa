@@ -19,6 +19,8 @@ import { initializeDatabase, pool } from './db.js'
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
+const faceServiceUrl = process.env.FACE_MODEL_URL || 'http://127.0.0.1:8000'
+const faceLabels = new Set(['angry', 'disgust', 'fear', 'happy', 'neutral', 'sad', 'surprise'])
 app.use(cors({
   origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   credentials: true,
@@ -46,6 +48,7 @@ const formatAssessment = (row) => ({
   context: parseJson(row.context),
   emotions: parseJson(row.emotions),
   text: { indicators: parseJson(row.text_indicators) },
+  face: row.face_analysis ? parseJson(row.face_analysis) : null,
   contributions: parseJson(row.contributions),
   createdAt: row.created_at,
   completedAt: new Date(row.created_at).toLocaleString(),
@@ -159,6 +162,41 @@ app.use('/api/preferences', requireAuth)
 app.use('/api/analyze', requireAuth)
 app.use('/api/assessments', requireAuth)
 
+app.post(
+  '/api/analyze/face/frame',
+  express.raw({ type: ['image/jpeg', 'image/png'], limit: '2mb' }),
+  async (request, response, next) => {
+    try {
+      if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
+        return response.status(400).json({ error: 'A JPEG or PNG frame is required.' })
+      }
+      const [preferenceRows] = await pool.execute(
+        'SELECT face FROM preferences WHERE profile_id = ?',
+        [request.user.id],
+      )
+      if (!preferenceRows.length || !Boolean(preferenceRows[0].face)) {
+        return response.status(403).json({ error: 'Enable facial analysis in your profile before sending frames.' })
+      }
+
+      const modelResponse = await fetch(`${faceServiceUrl}/analyze-frame`, {
+        method: 'POST',
+        headers: { 'Content-Type': request.headers['content-type'] },
+        body: request.body,
+        signal: AbortSignal.timeout(60_000),
+      })
+      const modelResult = await modelResponse.json().catch(() => ({}))
+      if (!modelResponse.ok) {
+        return response.status(modelResponse.status).json({
+          error: modelResult.detail || 'Face inference failed.',
+        })
+      }
+      response.json(modelResult)
+    } catch (error) {
+      next(error)
+    }
+  },
+)
+
 app.get('/api/profile', (request, response) => {
   response.json(publicProfile(request.user))
 })
@@ -169,7 +207,10 @@ app.get('/api/preferences', async (request, response, next) => {
       'SELECT face, voice, text, context FROM preferences WHERE profile_id = ?',
       [request.user.id],
     )
-    response.json(rows[0])
+    const fields = ['face', 'voice', 'text', 'context']
+    response.json(Object.fromEntries(
+      fields.map((field) => [field, Boolean(rows[0]?.[field])]),
+    ))
   } catch (error) {
     next(error)
   }
@@ -215,6 +256,7 @@ app.get('/api/assessments', async (request, response, next) => {
 app.post('/api/assessments', async (request, response, next) => {
   const reflection = request.body?.reflection
   const context = request.body?.context
+  const faceAnalysis = request.body?.faceAnalysis ?? null
   const workload = Number(context?.workload)
   const sleepQuality = context?.sleepQuality
   if (typeof reflection !== 'string' || reflection.trim().length < 12 || reflection.length > 500) {
@@ -225,19 +267,30 @@ app.post('/api/assessments', async (request, response, next) => {
       !['Poor', 'Average', 'Good'].includes(sleepQuality)) {
     return response.status(400).json({ error: 'Context values are invalid.' })
   }
+  if (faceAnalysis && (!Number.isInteger(faceAnalysis.framesAnalyzed) ||
+      faceAnalysis.framesAnalyzed < 1 || faceAnalysis.framesAnalyzed > 15 ||
+      !Array.isArray(faceAnalysis.expressionDistribution) ||
+      faceAnalysis.expressionDistribution.length !== faceLabels.size ||
+      faceAnalysis.expressionDistribution.some((item) =>
+        !faceLabels.has(item.label) || !Number.isFinite(item.score) || item.score < 0 || item.score > 1) ||
+      Math.abs(faceAnalysis.expressionDistribution.reduce((sum, item) => sum + item.score, 0) - 1) > 0.01 ||
+      !faceLabels.has(faceAnalysis.mostCommonExpression))) {
+    return response.status(400).json({ error: 'Face analysis summary is invalid.' })
+  }
 
   try {
     const result = buildAssessment({ reflection: reflection.trim(), context: { ...context, workload } })
+    result.face = faceAnalysis
     const id = randomUUID()
     await pool.execute(
       `INSERT INTO assessments
         (id, profile_id, stress_score, stress_level, primary_emotion, secondary_emotion,
-         reflection, context, emotions, text_indicators, contributions)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         reflection, context, emotions, text_indicators, contributions, face_analysis)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, request.user.id, result.stressScore, result.stressLevel, result.primaryEmotion,
         result.secondaryEmotion, reflection.trim(), JSON.stringify(result.context),
         JSON.stringify(result.emotions), JSON.stringify(result.text.indicators),
-        JSON.stringify(result.contributions)],
+        JSON.stringify(result.contributions), faceAnalysis ? JSON.stringify(faceAnalysis) : null],
     )
     response.status(201).json({ id, ...result })
   } catch (error) {

@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS assessments (
   emotions JSON NOT NULL,
   text_indicators JSON NOT NULL,
   contributions JSON NOT NULL,
+  face_analysis JSON NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_assessments_profile_created (profile_id, created_at),
   CONSTRAINT fk_assessments_profile FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE

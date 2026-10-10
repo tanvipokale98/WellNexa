@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom'
 import { useWellness } from '../state/wellnessContext'
 
 import { analyzeText, runAssessment } from '../services/assessmentService'
+import FaceCaptureStep from '../components/FaceCaptureStep'
 
 import {
   Button,
@@ -77,7 +78,7 @@ const initialContext = {
 
 export default function Assessment() {
   const navigate = useNavigate()
-  const { saveAssessment, error: apiError } = useWellness()
+  const { saveAssessment, preferences, error: apiError } = useWellness()
 
   const [activeStep, setActiveStep] = useState(1)
 
@@ -89,6 +90,7 @@ export default function Assessment() {
   })
 
   const [faceState, setFaceState] = useState('ready')
+  const [faceAnalysis, setFaceAnalysis] = useState(null)
   const [voiceState, setVoiceState] = useState('ready')
 
   const [seconds, setSeconds] = useState(0)
@@ -155,6 +157,7 @@ export default function Assessment() {
 
   const retakeFace = () => {
     setFaceState('ready')
+    setFaceAnalysis(null)
 
     setComplete((current) => ({
       ...current,
@@ -253,6 +256,7 @@ export default function Assessment() {
       const result = await runAssessment({
         reflection,
         context,
+        faceAnalysis,
       })
 
       saveAssessment(result)
@@ -413,12 +417,24 @@ export default function Assessment() {
           ================================================= */}
 
           {activeStep === 1 && (
-            <FaceStep
-              state={faceState}
-              onStart={startFace}
-              onRetake={retakeFace}
-              onNext={() => moveTo(2)}
-            />
+            preferences.face ? (
+              <FaceCaptureStep
+                faceAnalysis={faceAnalysis}
+                onComplete={(analysis) => {
+                  setFaceAnalysis(analysis)
+                  setFaceState('complete')
+                  setComplete((current) => ({ ...current, face: true }))
+                }}
+                onReset={retakeFace}
+              />
+            ) : (
+              <FaceStep
+                state={faceState}
+                onStart={startFace}
+                onRetake={retakeFace}
+                onNext={() => moveTo(2)}
+              />
+            )
           )}
 
 

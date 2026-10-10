@@ -51,3 +51,25 @@ npm test
 ```
 
 From `frontend/`, run `npm run lint` and `npm run build`.
+
+## Optional Face Expression Model
+
+Facial analysis is off by default and can be enabled from Profile. Start the local Python service in a third terminal:
+
+```powershell
+cd face_service
+..\.venv\Scripts\Activate.ps1
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Create the environment and install dependencies once with:
+
+```powershell
+cd face_service
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+The first inference downloads the approximately 344 MB `trpakov/vit-face-expression` checkpoint. The app requests camera access only after Start is clicked, samples up to 15 frames, and stops capture on Stop or at 30 seconds. Frames are sent to the local Python service for inference and are not stored; only averaged class probabilities are saved with the assessment. The FER2013 model estimates visible expression classes and must not be treated as a reliable measure of a person's actual emotion, stress, or mental health.
+
+Run the face-service checks from `face_service/` with `..\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt` followed by `..\.venv\Scripts\python.exe -m pytest -v`.

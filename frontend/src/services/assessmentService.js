@@ -44,7 +44,23 @@ export const analyzeText = (reflection) => request('/analyze/text', {
   body: JSON.stringify({ reflection }),
 })
 
-export const runAssessment = ({ reflection, context }) => request('/assessments', {
+export async function analyzeFaceFrame(frame) {
+  const response = await fetch('/api/analyze/face/frame', {
+    method: 'POST',
+    headers: { 'Content-Type': frame.type || 'image/jpeg' },
+    credentials: 'include',
+    body: frame,
+  })
+  const payload = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    throw new Error(payload.error || 'Facial expression analysis failed.')
+  }
+
+  return payload
+}
+
+export const runAssessment = ({ reflection, context, faceAnalysis }) => request('/assessments', {
   method: 'POST',
-  body: JSON.stringify({ reflection, context }),
+  body: JSON.stringify({ reflection, context, faceAnalysis }),
 })

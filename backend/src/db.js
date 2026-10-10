@@ -71,6 +71,10 @@ export async function initializeDatabase() {
         CONSTRAINT fk_assessments_profile FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
       )
     `)
+    const [assessmentColumns] = await connection.query('SHOW COLUMNS FROM assessments')
+    if (!assessmentColumns.some((column) => column.Field === 'face_analysis')) {
+      await connection.query('ALTER TABLE assessments ADD COLUMN face_analysis JSON NULL AFTER contributions')
+    }
     await migrateProfileSchema(connection)
     await connection.query(`
       CREATE TABLE IF NOT EXISTS sessions (

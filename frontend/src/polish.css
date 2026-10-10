@@ -2406,3 +2406,24 @@ b {
     scroll-behavior: auto !important;
   }
 }
+
+.preference input {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 2;
+  width: 36px;
+  height: 21px;
+  margin: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.preference input:focus-visible + .toggle {
+  outline: 3px solid rgba(87, 105, 216, .3);
+  outline-offset: 3px;
+}
+
+.preference input:disabled {
+  cursor: not-allowed;
+}

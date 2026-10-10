@@ -16,13 +16,13 @@ const preferences = [
   {
     id: 'face',
     label: 'Facial analysis',
-    description: 'Not enabled',
+    description: 'Opt-in expression analysis',
     icon: Camera,
   },
   {
     id: 'voice',
     label: 'Voice analysis',
-    description: 'Not enabled',
+    description: 'Preference only; analysis unavailable',
     icon: Mic,
   },
   {
@@ -118,7 +118,6 @@ export default function Profile() {
                       type="checkbox"
                       checked={settings[id]}
                       onChange={() => toggle(id)}
-                      disabled={id === 'face' || id === 'voice'}
                       aria-label={`${label} enabled`}
                     />
 
@@ -138,7 +137,7 @@ export default function Profile() {
               <p className="eyebrow">PRIVACY</p>
               <h2>Designed with your privacy in mind</h2>
               <p>
-                This check-in does not access your camera or microphone. Reflection and context are sent to the WellNexa API and saved in MySQL.
+                Camera access begins only when you start a face check. Sampled frames are analyzed by the local model service and discarded. The voice preference is saved, but this app does not record or analyze audio.
               </p>
 
               <button className="text-link">

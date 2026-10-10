@@ -89,6 +89,31 @@ export default function Results() {
       </Card>
 
       <div className="results-grid">
+        {result.face?.expressionDistribution?.length > 0 && (
+          <Card className="face-result-card">
+            <div className="card-heading">
+              <div>
+                <p className="eyebrow">OPTIONAL FACE SIGNAL</p>
+                <h2>Visible expression estimate</h2>
+              </div>
+              <Pill tone="indigo">{result.face.framesAnalyzed} frames</Pill>
+            </div>
+
+            <div className="emotion-bars">
+              {result.face.expressionDistribution.map((item) => (
+                <div className="meter-row" key={item.label}>
+                  <span>{item.label}</span>
+                  <div><i style={{ width: `${item.score * 100}%` }} /></div>
+                  <b>{Math.round(item.score * 100)}%</b>
+                </div>
+              ))}
+            </div>
+            <p className="muted">
+              FER2013 expression classification only. It does not measure stress, mood, or mental health.
+            </p>
+          </Card>
+        )}
+
         <Card className="emotional-result">
           <div className="card-heading">
             <div>
