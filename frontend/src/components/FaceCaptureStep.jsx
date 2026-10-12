@@ -239,19 +239,13 @@ export default function FaceCaptureStep({ faceAnalysis, onComplete, onReset }) {
         ) : processing ? (
           <Button disabled>Analyzing frames...</Button>
         ) : faceAnalysis ? (
-          <>
-            <Button icon={false} variant="secondary" onClick={retry}>
-              <RotateCcw size={16} /> Analyze again
-            </Button>
-            <Button onClick={() => onComplete(faceAnalysis)}>Continue to voice</Button>
-          </>
+          <Button icon={false} variant="secondary" onClick={retry}>
+            <RotateCcw size={16} /> Analyze again
+          </Button>
         ) : skipped ? (
-          <>
-            <Button variant="secondary" onClick={() => setSkipped(false)}>
-              <Camera size={17} /> Run face analysis
-            </Button>
-            <Button onClick={() => onComplete(null)}>Continue to voice</Button>
-          </>
+          <Button variant="secondary" onClick={() => setSkipped(false)}>
+            <Camera size={17} /> Run face analysis
+          </Button>
         ) : (
           <>
             <Button onClick={() => void startRecording()}>

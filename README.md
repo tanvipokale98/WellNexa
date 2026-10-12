@@ -1,6 +1,6 @@
 # WellNexa
 
-WellNexa is a React/Vite frontend backed by an Express API and MySQL. Assessment results are transparent rule-based estimates from the reflection and context the user submits; this is not an AI model or a medical assessment. Camera and microphone analysis are not enabled.
+WellNexa is a React/Vite frontend backed by an Express API, MySQL, and an optional local Python inference service. Reflection/context drive a transparent heuristic wellness score; optional face, voice, and text emotion models provide separate estimates and are not medical assessments.
 
 ## Requirements
 
@@ -24,6 +24,10 @@ Set `DB_USER` and `DB_PASSWORD` to a MySQL account with database-creation privil
 Create an account at `/signup` with a name, email, and password of at least 12 characters. Sign in at `/login`; sign-out is available from the app header. Passwords are stored as scrypt hashes. Sessions use a random, database-backed token in an HTTP-only, SameSite=Lax cookie with a seven-day lifetime. Authentication attempts are rate-limited, and assessment history/preferences are scoped to the signed-in profile.
 
 Email verification and password-reset email are not configured. Before production deployment, serve the app over HTTPS, set `NODE_ENV=production`, configure `FRONTEND_ORIGIN` for the deployed frontend, and add an email delivery provider if verification or password recovery is required.
+
+## Project Structure
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the backend MVC layers, Python inference modules, and React feature organization.
 
 ## Run locally
 
@@ -52,9 +56,9 @@ npm test
 
 From `frontend/`, run `npm run lint` and `npm run build`.
 
-## Optional Face Expression Model
+## Optional Local Signal Models
 
-Facial analysis is off by default and can be enabled from Profile. Start the local Python service in a third terminal:
+Face and voice analysis are off by default and can be enabled from Profile. Text emotion analysis is on by default and can also be disabled. Start the local Python service in a third terminal:
 
 ```powershell
 cd face_service
@@ -70,6 +74,10 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The first inference downloads the approximately 344 MB `trpakov/vit-face-expression` checkpoint. The app requests camera access only after Start is clicked, samples up to 15 frames, and stops capture on Stop or at 30 seconds. Frames are sent to the local Python service for inference and are not stored; only averaged class probabilities are saved with the assessment. The FER2013 model estimates visible expression classes and must not be treated as a reliable measure of a person's actual emotion, stress, or mental health.
+The first inference downloads the selected Hugging Face checkpoints. Defaults are `trpakov/vit-face-expression` for facial expressions, `j-hartmann/emotion-english-distilroberta-base` for English written emotion classification, and `ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition` for English speech emotion recognition. Override them with `FACE_MODEL_ID`, `TEXT_MODEL_ID`, and `VOICE_MODEL_ID` when starting the Python service.
 
-Run the face-service checks from `face_service/` with `..\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt` followed by `..\.venv\Scripts\python.exe -m pytest -v`.
+Camera and microphone access start only after the user chooses to run those checks. Face sampling is limited to 15 frames; voice recording is limited to 15 seconds in the UI and 30 seconds at the API. The text model accepts reflections from 12 to 500 characters. Text/audio are sent to the local Python service. Audio and face frames are discarded after inference; the written reflection and compact model summaries are stored with the assessment. Text and speech estimates are emotion classifications, not measures of actual mood, stress, or mental health. The overall wellness score remains the separate rule-based reflection/context estimate.
+
+The text model reports seven emotion classes and documents 66% accuracy on its balanced held-out text set. The voice model reports eight classes and documents 82.23% accuracy on held-out RAVDESS acted speech; everyday spontaneous speech may perform differently. These are dataset-specific model-card results, not a guarantee for an individual check-in, and neither model should be relied on for clinical decisions. The larger speech checkpoint needs substantially more disk space and memory than the base face/text models; first use downloads each enabled checkpoint. Inference works on CPU but the speech model may be slow without a supported GPU.
+
+Run the Python service checks from `face_service/` with `..\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt` followed by `..\.venv\Scripts\python.exe -m pytest -v`.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hashPassword, validateCredentials, verifyPassword } from './auth.js'
+import { hashPassword, validateCredentials, verifyPassword } from './services/authService.js'
 
 test('password hashes verify the original password without storing it directly', async () => {
   const password = 'WellNexa-test-password-42'

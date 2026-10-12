@@ -72,8 +72,16 @@ export async function initializeDatabase() {
       )
     `)
     const [assessmentColumns] = await connection.query('SHOW COLUMNS FROM assessments')
-    if (!assessmentColumns.some((column) => column.Field === 'face_analysis')) {
-      await connection.query('ALTER TABLE assessments ADD COLUMN face_analysis JSON NULL AFTER contributions')
+    const optionalAnalysisColumns = [
+      ['face_analysis', 'AFTER contributions'],
+      ['text_analysis', 'AFTER face_analysis'],
+      ['voice_analysis', 'AFTER text_analysis'],
+    ]
+    for (const [column, position] of optionalAnalysisColumns) {
+      if (!assessmentColumns.some((existing) => existing.Field === column)) {
+        await connection.query(`ALTER TABLE assessments ADD COLUMN ${column} JSON NULL ${position}`)
+        assessmentColumns.push({ Field: column })
+      }
     }
     await migrateProfileSchema(connection)
     await connection.query(`

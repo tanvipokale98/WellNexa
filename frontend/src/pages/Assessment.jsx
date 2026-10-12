@@ -13,56 +13,19 @@ import {
   TextCursorInput,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-
 import { useWellness } from '../state/wellnessContext'
-
 import { analyzeText, runAssessment } from '../services/assessmentService'
 import FaceCaptureStep from '../components/FaceCaptureStep'
-
-import {
-  Button,
-  Card,
-  LoadingDots,
-  StatusLine,
-} from '../components/ui'
-
-
-/* =========================================================
-   ASSESSMENT STEPS
-========================================================= */
+import VoiceCaptureStep from '../components/VoiceCaptureStep'
+import { Button, Card, LoadingDots, StatusLine } from '../components/ui'
 
 const steps = [
-  {
-    id: 1,
-    label: 'Face',
-    icon: Camera,
-  },
-  {
-    id: 2,
-    label: 'Voice',
-    icon: Mic,
-  },
-  {
-    id: 3,
-    label: 'Text',
-    icon: TextCursorInput,
-  },
-  {
-    id: 4,
-    label: 'Context',
-    icon: ClipboardList,
-  },
-  {
-    id: 5,
-    label: 'Results',
-    icon: Sparkles,
-  },
+  { id: 1, label: 'Face', icon: Camera },
+  { id: 2, label: 'Voice', icon: Mic },
+  { id: 3, label: 'Text', icon: TextCursorInput },
+  { id: 4, label: 'Context', icon: ClipboardList },
+  { id: 5, label: 'Results', icon: Sparkles },
 ]
-
-
-/* =========================================================
-   DEFAULT CONTEXT
-========================================================= */
 
 const initialContext = {
   userType: 'Student',
@@ -71,129 +34,46 @@ const initialContext = {
   sleepQuality: 'Average',
 }
 
-
-/* =========================================================
-   MAIN ASSESSMENT COMPONENT
-========================================================= */
-
 export default function Assessment() {
   const navigate = useNavigate()
   const { saveAssessment, preferences, error: apiError } = useWellness()
-
   const [activeStep, setActiveStep] = useState(1)
-
-  const [complete, setComplete] = useState({
-    face: false,
-    voice: false,
-    text: false,
-    context: false,
-  })
-
+  const [complete, setComplete] = useState({ face: false, voice: false, text: false, context: false })
   const [faceState, setFaceState] = useState('ready')
   const [faceAnalysis, setFaceAnalysis] = useState(null)
-  const [voiceState, setVoiceState] = useState('ready')
-
-  const [seconds, setSeconds] = useState(0)
-
+  const [voiceAnalysis, setVoiceAnalysis] = useState(null)
   const [textState, setTextState] = useState('ready')
-
   const [reflection, setReflection] = useState('')
   const [textAnalysis, setTextAnalysis] = useState(null)
-
-  const [context, setContext] =
-    useState(initialContext)
-
-  const [isRunning, setIsRunning] =
-    useState(false)
+  const [context, setContext] = useState(initialContext)
+  const [isRunning, setIsRunning] = useState(false)
   const [requestError, setRequestError] = useState('')
-
   const [processingLabel] = useState('Scoring your reflection and context...')
 
-
-  /* =========================================================
-     NAVIGATION
-  ========================================================= */
-
-  const moveTo = (step) => {
-    setActiveStep(step)
-  }
-
-
-  const previous = () => {
-    setActiveStep((step) => Math.max(1, step - 1))
-  }
-
-
-  const next = () => {
-    setActiveStep((step) => Math.min(5, step + 1))
-  }
-
-
-  /* =========================================================
-     FACE ANALYSIS
-  ========================================================= */
+  const moveTo = (step) => setActiveStep(step)
+  const previous = () => setActiveStep((step) => Math.max(1, step - 1))
+  const next = () => setActiveStep((step) => Math.min(5, step + 1))
 
   const startFace = async () => {
-    if (faceState === 'analyzing') {
-      return
-    }
-
-    try {
-      setFaceState('analyzing')
-
-      setFaceState('complete')
-
-      setComplete((current) => ({
-        ...current,
-        face: true,
-      }))
-    } catch (error) {
-      console.error('Face analysis failed:', error)
-
-      setFaceState('ready')
-    }
+    setFaceState('analyzing')
+    setFaceState('complete')
+    setComplete((current) => ({ ...current, face: true }))
   }
-
 
   const retakeFace = () => {
     setFaceState('ready')
     setFaceAnalysis(null)
-
-    setComplete((current) => ({
-      ...current,
-      face: false,
-    }))
+    setComplete((current) => ({ ...current, face: false }))
   }
 
-
-  /* =========================================================
-     VOICE
-  ========================================================= */
-
-  const startVoice = () => {
-    if (voiceState !== 'ready') {
-      return
-    }
-
-    setVoiceState('complete')
-    setComplete((current) => ({ ...current, voice: true }))
+  const resetVoice = () => {
+    setVoiceAnalysis(null)
+    setComplete((current) => ({ ...current, voice: false }))
   }
 
-
-  const recordAgain = () => {
-    setVoiceState('ready')
-    setSeconds(0)
-
-    setComplete((current) => ({
-      ...current,
-      voice: false,
-    }))
-  }
-
-
-  /* =========================================================
-     TEXT
-  ========================================================= */
+    /* =========================================================
+      TEXT
+    ========================================================= */
 
   const startText = async () => {
     if (reflection.trim().length < 12) {
@@ -233,6 +113,13 @@ export default function Assessment() {
   }
 
 
+  const skipText = () => {
+    setTextState('skipped')
+    setTextAnalysis(null)
+    setComplete((current) => ({ ...current, text: true }))
+  }
+
+
   /* =========================================================
      CONTEXT
   ========================================================= */
@@ -257,6 +144,8 @@ export default function Assessment() {
         reflection,
         context,
         faceAnalysis,
+        textAnalysis,
+        voiceAnalysis,
       })
 
       saveAssessment(result)
@@ -432,7 +321,6 @@ export default function Assessment() {
                 state={faceState}
                 onStart={startFace}
                 onRetake={retakeFace}
-                onNext={() => moveTo(2)}
               />
             )
           )}
@@ -443,12 +331,15 @@ export default function Assessment() {
           ================================================= */}
 
           {activeStep === 2 && (
-            <VoiceStep
-              state={voiceState}
-              seconds={seconds}
-              onStart={startVoice}
-              onAgain={recordAgain}
-              onNext={() => moveTo(3)}
+            <VoiceCaptureStep
+              enabled={preferences.voice}
+              completed={complete.voice}
+              voiceAnalysis={voiceAnalysis}
+              onComplete={(analysis) => {
+                setVoiceAnalysis(analysis)
+                setComplete((current) => ({ ...current, voice: true }))
+              }}
+              onReset={resetVoice}
             />
           )}
 
@@ -460,19 +351,15 @@ export default function Assessment() {
           {activeStep === 3 && (
             <TextStep
               state={textState}
+              enabled={preferences.text}
               textAnalysis={textAnalysis}
               reflection={reflection}
               setReflection={setReflection}
               onAnalyze={startText}
               onReset={resetText}
-              onNext={() => moveTo(4)}
+              onSkip={skipText}
             />
           )}
-
-
-          {/* =================================================
-              STEP 4 — CONTEXT
-          ================================================= */}
 
           {activeStep === 4 && (
             <ContextStep
@@ -481,11 +368,6 @@ export default function Assessment() {
               onSubmit={submitContext}
             />
           )}
-
-
-          {/* =================================================
-              STEP 5 — SUMMARY
-          ================================================= */}
 
           {activeStep === 5 && (
             <SummaryStep
@@ -496,146 +378,47 @@ export default function Assessment() {
               onBack={() => moveTo(4)}
             />
           )}
-
         </div>
 
-
-        {/* ===================================================
-            ASIDE
-        =================================================== */}
-
         <Card className="assessment-aside">
-
-          <p className="eyebrow">
-            YOUR PROGRESS
-          </p>
-
-          <h3>
-            Building your picture
-          </h3>
-
-          <p>
-            Each optional signal gives WellNexa
-            more context around this moment.
-          </p>
-
-
+          <p className="eyebrow">YOUR PROGRESS</p>
+          <h3>Building your picture</h3>
+          <p>Each optional signal gives WellNexa more context around this moment.</p>
           <div className="aside-progress">
-            <span
-              style={{
-                width: `${
-                  (completedSignals / 4) * 100
-                }%`,
-              }}
-            />
+            <span style={{ width: `${(completedSignals / 4) * 100}%` }} />
           </div>
-
-
-          <b>
-            {completedSignals} of 4 signals available
-          </b>
-
-
+          <b>{completedSignals} of 4 signals available</b>
           <div className="aside-status">
-
-            <StatusLine
-              label="Facial expression"
-              done={complete.face}
-            />
-
-            <StatusLine
-              label="Voice characteristics"
-              done={complete.voice}
-            />
-
-            <StatusLine
-              label="Written reflection"
-              done={complete.text}
-            />
-
-            <StatusLine
-              label="Current context"
-              done={complete.context}
-            />
-
+            <StatusLine label="Facial expression" done={complete.face} />
+            <StatusLine label="Voice characteristics" done={complete.voice} />
+            <StatusLine label="Written reflection" done={complete.text} />
+            <StatusLine label="Current context" done={complete.context} />
           </div>
-
-
-          <p className="aside-disclaimer">
-            This is a wellness-oriented prototype,
-            not a medical assessment.
-          </p>
-
+          <p className="aside-disclaimer">This is a wellness-oriented prototype, not a medical assessment.</p>
         </Card>
-
       </div>
-
-
-      {/* =====================================================
-          BOTTOM NAVIGATION
-      ===================================================== */}
 
       {activeStep < 5 && (
         <div className="assessment-nav">
-
-          <button
-            type="button"
-            className="text-link"
-            onClick={previous}
-            disabled={activeStep === 1}
-          >
-            <ChevronLeft size={16} />
-            Previous
+          <button type="button" className="text-link" onClick={previous} disabled={activeStep === 1}>
+            <ChevronLeft size={16} /> Previous
           </button>
-
-
-          <span>
-            Step {activeStep} of 5
-          </span>
-
-
-          <button
-            type="button"
-            className="text-link"
-            onClick={next}
-            disabled={!status[activeStep]}
-          >
-            Continue
-            <ChevronRight size={16} />
+          <span>Step {activeStep} of 5</span>
+          <button type="button" className="text-link" onClick={next} disabled={!status[activeStep]}>
+            Continue <ChevronRight size={16} />
           </button>
-
         </div>
       )}
-
     </>
   )
 }
 
-
-/* ============================================================
-   FACE STEP
-============================================================ */
-
-function FaceStep({
-  state,
-  onStart,
-  onRetake,
-  onNext,
-}) {
-
+function FaceStep({ state, onStart, onRetake }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
-
-  const [cameraError, setCameraError] =
-    useState('')
-
-
-  /* ==========================================================
-     START CAMERA
-  ========================================================== */
+  const [cameraError, setCameraError] = useState('')
 
   useEffect(() => {
-
     let mounted = true
 
     const startCamera = async () => {
@@ -887,18 +670,6 @@ function FaceStep({
             </button>
 
 
-            <button
-              className="button"
-              type="button"
-              onClick={onNext}
-            >
-
-              Continue to voice
-
-              <ChevronRight size={16} />
-
-            </button>
-
           </>
 
         )}
@@ -915,198 +686,19 @@ function FaceStep({
    VOICE STEP
 ============================================================ */
 
-function VoiceStep({
-  state,
-  seconds,
-  onStart,
-  onAgain,
-  onNext,
-}) {
-
-  const done =
-    state === 'complete'
-
-
-  return (
-
-    <Card className="assessment-card">
-
-      <div className="assessment-card__header">
-
-        <div>
-
-          <p className="eyebrow">
-            SIGNAL 02
-          </p>
-
-          <h2>
-            Voice analysis
-          </h2>
-
-          <p>
-            Voice analysis is not enabled. Your microphone is not accessed.
-          </p>
-
-        </div>
-
-
-        <span className="step-icon">
-          <Mic size={21} />
-        </span>
-
-      </div>
-
-
-      {/* Voice panel */}
-
-      <div
-        className={`voice-panel ${state}`}
-      >
-
-        <div className="mic-disc">
-          <Mic size={27} />
-        </div>
-
-
-        {state === 'recording' ? (
-
-          <>
-
-            <div className="waveform">
-
-              {Array.from({
-                length: 20,
-              }).map((_, index) => (
-
-                <i
-                  key={index}
-                  style={{
-                    '--delay':
-                      `${index * 0.07}s`,
-                  }}
-                />
-
-              ))}
-
-            </div>
-
-
-            <strong>
-              Recording... 00:
-              {String(seconds).padStart(2, '0')}
-            </strong>
-
-          </>
-
-        ) : (
-
-          <>
-
-            <strong>
-
-              {state === 'analyzing'
-                ? 'Voice analysis is not enabled'
-                : done
-                  ? 'Skipped, not analyzed'
-                  : 'Ready when you are'}
-
-            </strong>
-
-
-            <span>
-
-              No voice data is collected for this check-in.
-
-            </span>
-
-          </>
-
-        )}
-
-      </div>
-
-
-      {state === 'analyzing' && (
-
-        <LoadingDots
-          label="Analyzing voice characteristics"
-        />
-
-      )}
-
-
-      {/* Actions */}
-
-      <div className="stage-actions">
-
-        {done ? (
-
-          <>
-
-            <Button
-              variant="secondary"
-              icon={false}
-              onClick={onAgain}
-            >
-
-              <RotateCcw size={16} />
-
-              Voice analysis unavailable
-
-            </Button>
-
-
-            <Button
-              onClick={onNext}
-            >
-              Continue to text
-            </Button>
-
-          </>
-
-        ) : (
-
-          <Button
-            onClick={onStart}
-            disabled={
-              state !== 'ready'
-            }
-          >
-
-            {state === 'recording'
-              ? 'Recording...'
-              : state === 'analyzing'
-                ? 'Analyzing...'
-                : 'Skip voice analysis'}
-
-          </Button>
-
-        )}
-
-      </div>
-
-    </Card>
-
-  )
-}
-
-
-/* ============================================================
-   TEXT STEP
-============================================================ */
-
 function TextStep({
   state,
+  enabled,
   textAnalysis,
   reflection,
   setReflection,
   onAnalyze,
   onReset,
-  onNext,
+  onSkip,
 }) {
 
-  const done =
-    state === 'complete'
+  const done = state === 'complete'
+  const skipped = state === 'skipped'
 
 
   return (
@@ -1126,9 +718,9 @@ function TextStep({
           </h2>
 
           <p>
-            Describe anything that is currently
-            affecting your mood, workload, or
-            stress level.
+            {enabled
+              ? 'Describe in English anything currently affecting your mood, workload, or stress level.'
+              : 'Text analysis is off in your profile. You can enable it in Profile preferences.'}
           </p>
 
         </div>
@@ -1151,6 +743,7 @@ function TextStep({
 
         <textarea
           value={reflection}
+          disabled={!enabled}
           onChange={(event) => {
 
             setReflection(
@@ -1182,13 +775,25 @@ function TextStep({
 
 
       {done && (
-
-        <SignalResult
-          title="Text analysis complete"
-          items={textAnalysis?.indicators ?? []}
-        />
-
+        <>
+          <SignalResult title="Text analysis complete" items={textAnalysis?.indicators ?? []} />
+          {textAnalysis && (
+            <section className="signal-model-result" aria-live="polite">
+              <b>Text emotion model · {textAnalysis.model}</b>
+              {textAnalysis.predictions.map((item) => (
+                <div className="signal-model-row" key={item.label}>
+                  <span>{item.label}</span>
+                  <span className="face-expression-meter"><i style={{ width: `${item.score * 100}%` }} /></span>
+                  <b>{Math.round(item.score * 100)}%</b>
+                </div>
+              ))}
+              <small>Emotion classification only. It does not diagnose stress or mental health.</small>
+            </section>
+          )}
+        </>
       )}
+
+      {skipped && <p role="status">Text analysis skipped. No emotion model was run.</p>}
 
 
       {/* Actions */}
@@ -1212,15 +817,11 @@ function TextStep({
             </Button>
 
 
-            <Button
-              onClick={onNext}
-            >
-              Continue to context
-            </Button>
-
           </>
 
-        ) : (
+        ) : skipped ? (
+          null
+        ) : enabled ? (
 
           <Button
             onClick={onAnalyze}
@@ -1236,6 +837,8 @@ function TextStep({
 
           </Button>
 
+        ) : (
+          <Button onClick={onSkip}>Continue without text analysis</Button>
         )}
 
       </div>

@@ -44,6 +44,22 @@ export const analyzeText = (reflection) => request('/analyze/text', {
   body: JSON.stringify({ reflection }),
 })
 
+export async function analyzeVoiceRecording(recording) {
+  const response = await fetch('/api/analyze/voice', {
+    method: 'POST',
+    headers: { 'Content-Type': recording.type || 'audio/webm' },
+    credentials: 'include',
+    body: recording,
+  })
+  const payload = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    throw new Error(payload.error || 'Voice analysis failed.')
+  }
+
+  return payload
+}
+
 export async function analyzeFaceFrame(frame) {
   const response = await fetch('/api/analyze/face/frame', {
     method: 'POST',
@@ -60,7 +76,7 @@ export async function analyzeFaceFrame(frame) {
   return payload
 }
 
-export const runAssessment = ({ reflection, context, faceAnalysis }) => request('/assessments', {
+export const runAssessment = ({ reflection, context, faceAnalysis, textAnalysis, voiceAnalysis }) => request('/assessments', {
   method: 'POST',
-  body: JSON.stringify({ reflection, context, faceAnalysis }),
+  body: JSON.stringify({ reflection, context, faceAnalysis, textAnalysis, voiceAnalysis }),
 })

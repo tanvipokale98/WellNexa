@@ -22,13 +22,13 @@ const preferences = [
   {
     id: 'voice',
     label: 'Voice analysis',
-    description: 'Preference only; analysis unavailable',
+    description: 'Optional local speech-emotion estimate',
     icon: Mic,
   },
   {
     id: 'text',
     label: 'Text analysis',
-    description: 'Use your written reflection',
+    description: 'Optional local emotion analysis of your reflection',
     icon: SlidersHorizontal,
   },
   {
@@ -137,7 +137,7 @@ export default function Profile() {
               <p className="eyebrow">PRIVACY</p>
               <h2>Designed with your privacy in mind</h2>
               <p>
-                Camera access begins only when you start a face check. Sampled frames are analyzed by the local model service and discarded. The voice preference is saved, but this app does not record or analyze audio.
+                Camera and microphone access begin only when you start those checks. Captured frames and audio are analyzed by the local Python service and discarded. Your reflection and model summaries are saved with the assessment.
               </p>
 
               <button className="text-link">

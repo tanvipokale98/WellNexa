@@ -17,7 +17,7 @@ const emotionTerms = [
 ]
 
 const countMatches = (text, terms) =>
-  terms.reduce((total, term) => total + (text.includes(term) ? 1 : 0), 0)
+  terms.reduce((total, term) => (text.includes(term) ? total + 1 : total), 0)
 
 export function analyzeReflection(reflection) {
   const normalized = reflection.toLowerCase()
@@ -45,14 +45,14 @@ export function analyzeReflection(reflection) {
   }
 }
 
-export function buildAssessment({ reflection, context }) {
+export function buildAssessment({ reflection, context, textAnalysis }) {
   const analysis = analyzeReflection(reflection)
   const workload = Math.max(0, Math.min(10, Number(context.workload) || 0))
   const sleepImpact = { Poor: 18, Average: 8, Good: 0 }[context.sleepQuality] ?? 8
   const contextScore = 20 + workload * 5 + sleepImpact
   const stressScore = Math.round(Math.max(0, Math.min(100, analysis.score * 0.65 + contextScore * 0.35)))
   const stressLevel = stressScore >= 65 ? 'High' : stressScore >= 35 ? 'Moderate' : 'Low'
-  const primaryEmotion = analysis.emotion
+  const primaryEmotion = textAnalysis?.emotion ?? analysis.emotion
   const secondaryEmotion = primaryEmotion === 'Neutral' ? 'Calm' : 'Neutral'
   const primaryShare = Math.max(35, Math.min(80, 50 + (analysis.concernCount - analysis.positiveCount) * 8))
   const secondaryShare = Math.round((100 - primaryShare) * 0.65)
@@ -69,11 +69,11 @@ export function buildAssessment({ reflection, context }) {
     primaryEmotion,
     secondaryEmotion,
     emotions,
-    text: { indicators: analysis.indicators },
+    text: textAnalysis ?? { indicators: analysis.indicators },
     context,
     contributions: [
       { name: 'Reported workload', amount: workload * 10, level: 'Based on your response' },
-      { name: 'Written reflection', amount: Math.min(100, analysis.score), level: 'Keyword-based estimate' },
+      { name: 'Written reflection', amount: Math.min(100, analysis.score), level: 'Rule-based estimate' },
       { name: 'Sleep quality', amount: sleepImpact * 4, level: 'Based on your response' },
     ],
     createdAt,

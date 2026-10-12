@@ -490,6 +490,48 @@
   animation-delay: var(--delay);
 }
 
+.signal-model-result {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #e7eaf1;
+}
+
+.signal-model-result > b {
+  color: #525e75;
+  font-size: 12px;
+}
+
+.signal-model-result small {
+  color: #7b8495;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.signal-model-row {
+  display: grid;
+  grid-template-columns: minmax(75px, 1fr) minmax(80px, 2fr) 40px;
+  align-items: center;
+  gap: 9px;
+  color: #657086;
+  font-size: 11px;
+}
+
+.signal-model-row > b {
+  text-align: right;
+}
+
+.signal-result-card .muted {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .signal-model-row {
+    grid-template-columns: minmax(65px, 1fr) minmax(50px, 1.4fr) 36px;
+  }
+}
+
 .voice-panel.analyzing .mic-disc {
   animation: rotate 1.2s linear infinite;
 }

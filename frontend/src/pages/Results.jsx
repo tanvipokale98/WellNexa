@@ -83,7 +83,7 @@ export default function Results() {
           </p>
 
           <span className="result-estimate">
-            <Sparkles size={15} /> Rule-based reflection and context estimate
+            <Sparkles size={15} /> Heuristic wellness estimate from reflection and context
           </span>
         </div>
       </Card>
@@ -111,6 +111,50 @@ export default function Results() {
             <p className="muted">
               FER2013 expression classification only. It does not measure stress, mood, or mental health.
             </p>
+          </Card>
+        )}
+
+        {result.voice?.predictions?.length > 0 && (
+          <Card className="signal-result-card">
+            <div className="card-heading">
+              <div>
+                <p className="eyebrow">OPTIONAL VOICE SIGNAL</p>
+                <h2>Vocal emotion estimate</h2>
+              </div>
+              <Pill tone="indigo">{result.voice.durationSeconds}s</Pill>
+            </div>
+            <div className="emotion-bars">
+              {result.voice.predictions.map((item) => (
+                <div className="meter-row" key={item.label}>
+                  <span>{item.label}</span>
+                  <div><i style={{ width: `${item.score * 100}%` }} /></div>
+                  <b>{Math.round(item.score * 100)}%</b>
+                </div>
+              ))}
+            </div>
+            <p className="muted">{result.voice.model} · Vocal expression only; not a measure of stress or mental health.</p>
+          </Card>
+        )}
+
+        {result.text?.predictions?.length > 0 && (
+          <Card className="signal-result-card">
+            <div className="card-heading">
+              <div>
+                <p className="eyebrow">OPTIONAL TEXT SIGNAL</p>
+                <h2>Reflection emotion estimate</h2>
+              </div>
+              <Pill tone="indigo">{result.text.emotion}</Pill>
+            </div>
+            <div className="emotion-bars">
+              {result.text.predictions.map((item) => (
+                <div className="meter-row" key={item.label}>
+                  <span>{item.label}</span>
+                  <div><i style={{ width: `${item.score * 100}%` }} /></div>
+                  <b>{Math.round(item.score * 100)}%</b>
+                </div>
+              ))}
+            </div>
+            <p className="muted">{result.text.model} · Emotion classification only; not a diagnosis.</p>
           </Card>
         )}
 

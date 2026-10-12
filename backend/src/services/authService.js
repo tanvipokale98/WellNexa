@@ -1,11 +1,13 @@
 import { promisify } from 'node:util'
 import { createHash, randomBytes, scrypt as nodeScrypt, timingSafeEqual } from 'node:crypto'
-import { pool } from './db.js'
+import { pool } from '../db.js'
+import * as profileRepository from '../repositories/profileRepository.js'
+import * as sessionRepository from '../repositories/sessionRepository.js'
 
 const scrypt = promisify(nodeScrypt)
-const sessionCookieName = 'wellnexa_session'
-const sessionDurationMs = 7 * 24 * 60 * 60 * 1000
-const cookieOptions = {
+export const sessionCookieName = 'wellnexa_session'
+export const sessionDurationMs = 7 * 24 * 60 * 60 * 1000
+export const sessionCookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
   secure: process.env.NODE_ENV === 'production',
@@ -57,45 +59,48 @@ export async function verifyPassword(password, storedHash) {
 
 const hashSessionToken = (token) => createHash('sha256').update(token).digest('hex')
 
-export async function createSession(profileId, response) {
+export async function createAccount({ name, email, password, userType = 'Student' }) {
+  const connection = await pool.getConnection()
+  try {
+    const passwordHash = await hashPassword(password)
+    await connection.beginTransaction()
+    const result = await profileRepository.createOrClaim(connection, {
+      name: name.trim(),
+      email: normalizeEmail(email),
+      passwordHash,
+      userType,
+    })
+    if (result.conflict) {
+      await connection.rollback()
+      return null
+    }
+    await connection.commit()
+    return { id: result.profileId, displayName: name.trim(), email: normalizeEmail(email), userType }
+  } catch (error) {
+    await connection.rollback()
+    throw error
+  } finally {
+    connection.release()
+  }
+}
+
+export async function findAccountByEmail(email) {
+  return profileRepository.findByEmail(pool, normalizeEmail(email))
+}
+
+export async function createSession(profileId) {
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + sessionDurationMs)
-  await pool.execute(
-    'INSERT INTO sessions (token_hash, profile_id, expires_at) VALUES (?, ?, ?)',
-    [hashSessionToken(token), profileId, expiresAt],
-  )
-  response.cookie(sessionCookieName, token, {
-    ...cookieOptions,
-    maxAge: sessionDurationMs,
-  })
+  await sessionRepository.create(hashSessionToken(token), profileId, expiresAt)
+  return token
 }
 
-export async function destroySession(request, response) {
-  const token = request.cookies?.[sessionCookieName]
-  if (token) {
-    await pool.execute('DELETE FROM sessions WHERE token_hash = ?', [hashSessionToken(token)])
-  }
-  response.clearCookie(sessionCookieName, cookieOptions)
+export async function destroySession(token) {
+  if (token) await sessionRepository.remove(hashSessionToken(token))
 }
 
-export async function requireAuth(request, response, next) {
-  const token = request.cookies?.[sessionCookieName]
-  if (!token) return response.status(401).json({ error: 'Please log in to continue.' })
-
-  try {
-    const [rows] = await pool.execute(
-      `SELECT p.id, p.display_name AS displayName, p.email, p.user_type AS userType
-       FROM sessions s
-       JOIN profiles p ON p.id = s.profile_id
-       WHERE s.token_hash = ? AND s.expires_at > CURRENT_TIMESTAMP`,
-      [hashSessionToken(token)],
-    )
-    if (!rows.length) return response.status(401).json({ error: 'Your session has expired. Please log in again.' })
-    request.user = rows[0]
-    next()
-  } catch (error) {
-    next(error)
-  }
+export async function findSessionProfile(token) {
+  return token ? sessionRepository.findProfileByToken(hashSessionToken(token)) : null
 }
 
 export function publicProfile(profile) {
