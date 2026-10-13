@@ -35,6 +35,26 @@ def crop_largest_face(image_bytes: bytes) -> Image.Image:
 
 def classify_face(face_image: Image.Image) -> list[dict[str, float | str]]:
     processor, model = load_face_model()
+    if isinstance(processor, dict) and processor.get("type") == "residual_masking_onnx":
+        face = face_image.convert("L").resize((224, 224), Image.Resampling.BILINEAR)
+        pixels = np.asarray(face, dtype=np.float32)
+        tensor = (np.stack([pixels, pixels, pixels])[None] / 255.0).astype(np.float32)
+
+        with INFERENCE_LOCK:
+            logits = model.run(None, {processor["input_name"]: tensor})[0][0]
+
+        logits = logits - np.max(logits)
+        probabilities = np.exp(logits) / np.sum(np.exp(logits))
+        labels: dict[int, str] = processor["labels"]
+        predictions = [
+            {
+                "label": labels[index],
+                "score": float(probability),
+            }
+            for index, probability in enumerate(probabilities.tolist())
+        ]
+        return sorted(predictions, key=lambda item: item["score"], reverse=True)[:7]
+
     inputs = processor(images=face_image, return_tensors="pt")
     inputs = {name: tensor.to(DEVICE) for name, tensor in inputs.items()}
 

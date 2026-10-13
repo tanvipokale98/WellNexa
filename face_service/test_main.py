@@ -45,7 +45,7 @@ def test_health_does_not_load_the_model():
     response = client.get("/health")
     assert response.status_code == 200
     health = response.json()
-    assert health["model"] == "trpakov/vit-face-expression"
+    assert health["model"] == "phamquiluan/ResidualMaskingNetwork"
     assert health["textModel"] == "j-hartmann/emotion-english-distilroberta-base"
     assert health["voiceModel"] == "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition"
     assert health["loadedModels"] == {"face": False, "text": False, "voice": False}
@@ -79,6 +79,36 @@ def test_pretrained_checkpoint_returns_seven_probabilities():
         "angry", "disgust", "fear", "happy", "neutral", "sad", "surprise"
     }
     assert all(math.isfinite(item["score"]) and 0 <= item["score"] <= 1 for item in predictions)
+    assert abs(sum(item["score"] for item in predictions) - 1) < 1e-5
+
+
+def test_face_classifier_supports_residual_masking_onnx_without_loading_checkpoint(monkeypatch):
+    class Session:
+        def run(self, _outputs, inputs):
+            tensor = inputs["input"]
+            assert tensor.shape == (1, 3, 224, 224)
+            assert tensor.dtype == np.float32
+            return [np.array([[0.1, -1.0, 0.2, 0.3, 2.0, -0.2, 0.0]], dtype=np.float32)]
+
+    processor = {
+        "type": "residual_masking_onnx",
+        "input_name": "input",
+        "labels": {
+            0: "angry",
+            1: "disgust",
+            2: "fear",
+            3: "happy",
+            4: "sad",
+            5: "surprise",
+            6: "neutral",
+        },
+    }
+    monkeypatch.setattr("services.face_service.load_face_model", lambda: (processor, Session()))
+
+    predictions = classify_face(make_test_face())
+
+    assert predictions[0]["label"] == "sad"
+    assert len(predictions) == 7
     assert abs(sum(item["score"] for item in predictions) - 1) < 1e-5
 
 

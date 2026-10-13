@@ -4,9 +4,13 @@ import threading
 import cv2
 import torch
 
-FACE_MODEL_ID = os.getenv("FACE_MODEL_ID", "trpakov/vit-face-expression")
+FACE_MODEL_ID = os.getenv("FACE_MODEL_ID", "phamquiluan/ResidualMaskingNetwork")
+FACE_MODEL_FILE = os.getenv("FACE_MODEL_FILE", "onnx/resmasking_int8.onnx")
 TEXT_MODEL_ID = os.getenv("TEXT_MODEL_ID", "j-hartmann/emotion-english-distilroberta-base")
-VOICE_MODEL_ID = os.getenv("VOICE_MODEL_ID", "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition")
+VOICE_MODEL_ID = os.getenv(
+    "VOICE_MODEL_ID",
+    "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
+)
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_PIXELS = 16_000_000
