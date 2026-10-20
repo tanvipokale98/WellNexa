@@ -100,12 +100,12 @@ def classify_voice(audio: np.ndarray) -> dict[str, Any]:
     labels = (
         {
             0: "angry",
-            1: "calm",
-            2: "disgust",
-            3: "fearful",
-            4: "happy",
+            1: "disgust",
+            2: "fear",
+            3: "happy",
+            4: "neutral",
             5: "sad",
-            6: "surprised",
+            6: "surprise",
         }
         if VOICE_MODEL_ID == ENGLISH_VOICE_MODEL_ID
         else model.config.id2label

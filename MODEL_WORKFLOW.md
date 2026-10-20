@@ -159,7 +159,7 @@ The voice model estimates emotion from spoken audio, allowing users to record a 
 
 - `onnx-community/wav2vec2-emotion-recognition-ONNX` (default)
 - Task: seven-class English speech emotion classification using a quantized Wav2Vec2-Base checkpoint
-- Model weights: about 95 MB for the INT8 ONNX file, compared with about 378 MB for the prior Wav2Vec2-Base checkpoint and about 1.2 GB for the older multilingual checkpoint
+- Model weights: about 89.9 MB for the repository's Q4 ONNX file (`onnx/model_q4.onnx`), compared with about 378 MB for the unquantized Wav2Vec2-Base checkpoint and about 1.2 GB for the older multilingual checkpoint
 - `VOICE_MODEL_ID` can override the default. The older `ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition` checkpoint remains supported with its matching custom classifier head.
 
 ### Workflow

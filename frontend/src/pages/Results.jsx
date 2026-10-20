@@ -223,12 +223,6 @@ export default function Results() {
             </section>
           ) : <p className="report-empty">No face, text, or voice model output was saved.</p>}
 
-          <section className="report-section report-comparison">
-            <p className="eyebrow">INTERPRETATION</p>
-            <h3>How the signals compare</h3>
-            <p>{result.explainabilityReport?.comparison || result.report?.summary}</p>
-            {result.explainabilityReport?.contextNote && <p className="report-context-note">{result.explainabilityReport.contextNote}</p>}
-          </section>
           <p className="report-wellbeing-line">Wellbeing grows through small, steady moments of care. Take a moment to notice what helps you feel supported today.</p>
           <p className="report-limitations">{result.explainabilityReport?.limitations || result.report?.limitation}</p>
           {result.id && <div className="report-actions"><Button variant="secondary" onClick={() => navigate(`/history/${result.id}`)}>Open saved report</Button></div>}

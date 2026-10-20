@@ -105,12 +105,6 @@ export default function PrintableReport({ assessment, report }) {
         <p className="print-report-note">Green highlights positive labels such as happy; red highlights labels such as angry or sad. Model scores are not calibrated probabilities and do not measure stress.</p>
       </section>
 
-      <section className="print-report-section">
-        <h2>How the signals compare</h2>
-        <p>{report?.comparison || assessment.report?.summary || 'There are not enough model results to compare signals.'}</p>
-        {report?.contextNote && <p>{report.contextNote}</p>}
-      </section>
-
       <section className="print-report-section print-wellbeing-line">
         <h2>A wellbeing reminder</h2>
         <p>Wellbeing grows through small, steady moments of care. Take a moment to notice what helps you feel supported today.</p>

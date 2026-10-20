@@ -56,7 +56,7 @@ cd face_service
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-This service handles text, voice, and face model inference. Model weights are downloaded lazily the first time each signal is analyzed. The English voice model uses an INT8 ONNX checkpoint of about 95 MB and runs with the installed ONNX Runtime CPU provider.
+This service handles text, voice, and face model inference. Model weights are downloaded lazily the first time each signal is analyzed. The English voice model uses the repository's `onnx/model_q4.onnx` checkpoint (about 89.9 MB) and runs with the installed ONNX Runtime CPU provider.
 
 **Terminal 2: Express API**
 

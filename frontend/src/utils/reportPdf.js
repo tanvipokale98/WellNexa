@@ -1,6 +1,6 @@
-export function downloadReportPdf() {
+export function downloadReportPdf(title = 'WellNexa Assessment Report') {
   const originalTitle = document.title
-  document.title = 'WellNexa Assessment Report'
+  document.title = title
   document.body.classList.add('printing-report')
 
   const restoreScreen = () => {

@@ -103,11 +103,6 @@ export async function initializeDatabase() {
         CONSTRAINT fk_sessions_profile FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
       )
     `)
-    await connection.query(`
-      DELETE s FROM sessions s
-      LEFT JOIN profiles p ON p.id = s.profile_id
-      WHERE p.id IS NULL OR s.expires_at <= CURRENT_TIMESTAMP
-    `)
     const [sessionKeys] = await connection.execute(
       `SELECT CONSTRAINT_NAME
        FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
@@ -117,6 +112,15 @@ export async function initializeDatabase() {
          AND REFERENCED_COLUMN_NAME = 'id'`,
     )
     if (!sessionKeys.length) {
+      // Only clean legacy orphaned/expired rows when repairing a missing
+      // foreign key. Expiration is enforced during authentication, so a full
+      // cleanup on every startup is unnecessary and can block behind an open
+      // user transaction.
+      await connection.query(`
+        DELETE s FROM sessions s
+        LEFT JOIN profiles p ON p.id = s.profile_id
+        WHERE p.id IS NULL OR s.expires_at <= CURRENT_TIMESTAMP
+      `)
       await connection.query(
         'ALTER TABLE sessions ADD CONSTRAINT fk_sessions_profile FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE',
       )
@@ -127,6 +131,26 @@ export async function initializeDatabase() {
 }
 
 async function migrateProfileSchema(connection) {
+  const columnTypes = {}
+  for (const [table, columnName] of [
+    ['profiles', 'id'],
+    ['preferences', 'profile_id'],
+    ['assessments', 'profile_id'],
+  ]) {
+    const [columns] = await connection.query(`SHOW COLUMNS FROM \`${table}\``)
+    columnTypes[`${table}.${columnName}`] = columns
+      .find((column) => column.Field === columnName)?.Type?.toLowerCase()
+  }
+
+  const targetType = 'bigint unsigned'
+  const profileIdNeedsMigration = columnTypes['profiles.id'] !== targetType
+  const preferenceIdNeedsMigration = columnTypes['preferences.profile_id'] !== targetType
+  const assessmentIdNeedsMigration = columnTypes['assessments.profile_id'] !== targetType
+  const tablesNeedingForeignKeyDrop = new Set([
+    ...(profileIdNeedsMigration || preferenceIdNeedsMigration ? ['preferences'] : []),
+    ...(profileIdNeedsMigration || assessmentIdNeedsMigration ? ['assessments'] : []),
+  ])
+
   const [foreignKeys] = await connection.execute(
     `SELECT TABLE_NAME, CONSTRAINT_NAME
      FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
@@ -136,7 +160,7 @@ async function migrateProfileSchema(connection) {
        AND REFERENCED_COLUMN_NAME = 'id'`,
   )
 
-  for (const foreignKey of foreignKeys) {
+  for (const foreignKey of foreignKeys.filter((key) => tablesNeedingForeignKeyDrop.has(key.TABLE_NAME))) {
     const table = foreignKey.TABLE_NAME.replaceAll('`', '``')
     const name = foreignKey.CONSTRAINT_NAME.replaceAll('`', '``')
     await connection.query(`ALTER TABLE \`${table}\` DROP FOREIGN KEY \`${name}\``)
@@ -146,9 +170,15 @@ async function migrateProfileSchema(connection) {
   if (!profileColumns.some((column) => column.Field === 'password_hash')) {
     await connection.query('ALTER TABLE profiles ADD COLUMN password_hash VARCHAR(255) NULL AFTER email')
   }
-  await connection.query('ALTER TABLE profiles MODIFY id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT')
-  await connection.query('ALTER TABLE preferences MODIFY profile_id BIGINT UNSIGNED NOT NULL')
-  await connection.query('ALTER TABLE assessments MODIFY profile_id BIGINT UNSIGNED NOT NULL')
+  if (profileIdNeedsMigration) {
+    await connection.query('ALTER TABLE profiles MODIFY id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT')
+  }
+  if (preferenceIdNeedsMigration) {
+    await connection.query('ALTER TABLE preferences MODIFY profile_id BIGINT UNSIGNED NOT NULL')
+  }
+  if (assessmentIdNeedsMigration) {
+    await connection.query('ALTER TABLE assessments MODIFY profile_id BIGINT UNSIGNED NOT NULL')
+  }
 
   const [emailIndexes] = await connection.execute(
     `SELECT INDEX_NAME
