@@ -25,7 +25,6 @@ class VoiceEmotionClassifier(Wav2Vec2PreTrainedModel):
         super().__init__(config)
         self.wav2vec2 = Wav2Vec2Model(config)
         self.classifier = VoiceEmotionHead(config)
-        self.post_init()
 
     def forward(
         self,

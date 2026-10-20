@@ -17,6 +17,13 @@ export const pool = mysql.createPool({
   timezone: 'Z',
 })
 
+// TIMESTAMP columns are converted using MySQL's session timezone. Keep every
+// pooled connection in UTC so database values and JavaScript Date objects refer
+// to the same instant, regardless of the machine running MySQL.
+pool.on('connection', (connection) => {
+  connection.query("SET SESSION time_zone = '+00:00'")
+})
+
 export async function initializeDatabase() {
   if (!/^[a-zA-Z0-9_]+$/.test(database)) {
     throw new Error('DB_NAME may contain only letters, numbers, and underscores.')
@@ -76,6 +83,7 @@ export async function initializeDatabase() {
       ['face_analysis', 'AFTER contributions'],
       ['text_analysis', 'AFTER face_analysis'],
       ['voice_analysis', 'AFTER text_analysis'],
+      ['ai_report', 'AFTER voice_analysis'],
     ]
     for (const [column, position] of optionalAnalysisColumns) {
       if (!assessmentColumns.some((existing) => existing.Field === column)) {

@@ -46,9 +46,33 @@ export default function Assessment() {
   const [reflection, setReflection] = useState('')
   const [textAnalysis, setTextAnalysis] = useState(null)
   const [context, setContext] = useState(initialContext)
+  const [contextSkipped, setContextSkipped] = useState(false)
   const [isRunning, setIsRunning] = useState(false)
   const [requestError, setRequestError] = useState('')
-  const [processingLabel] = useState('Scoring your reflection and context...')
+  const [processingLabel] = useState('Preparing your assessment report...')
+  const textEnabledRef = useRef(preferences.text)
+
+  useEffect(() => {
+    const wasEnabled = textEnabledRef.current
+    textEnabledRef.current = preferences.text
+
+    if (!preferences.text) {
+      setReflection('')
+      setTextAnalysis(null)
+      setTextState('skipped')
+      setComplete((current) => ({ ...current, text: true }))
+    } else if (!wasEnabled) {
+      setTextState('ready')
+      setComplete((current) => ({ ...current, text: false }))
+    }
+  }, [preferences.text])
+
+  useEffect(() => {
+    setComplete((current) => ({
+      ...current,
+      context: !preferences.context,
+    }))
+  }, [preferences.context])
 
   const moveTo = (step) => setActiveStep(step)
   const previous = () => setActiveStep((step) => Math.max(1, step - 1))
@@ -115,6 +139,7 @@ export default function Assessment() {
 
   const skipText = () => {
     setTextState('skipped')
+    setReflection('')
     setTextAnalysis(null)
     setComplete((current) => ({ ...current, text: true }))
   }
@@ -126,6 +151,13 @@ export default function Assessment() {
 
   const submitContext = (event) => {
     event.preventDefault()
+    setContextSkipped(false)
+    setComplete((current) => ({ ...current, context: true }))
+    moveTo(5)
+  }
+
+  const skipContext = () => {
+    setContextSkipped(true)
     setComplete((current) => ({ ...current, context: true }))
     moveTo(5)
   }
@@ -141,10 +173,10 @@ export default function Assessment() {
 
     try {
       const result = await runAssessment({
-        reflection,
-        context,
+        reflection: preferences.text ? reflection : '',
+        context: preferences.context && !contextSkipped ? context : null,
         faceAnalysis,
-        textAnalysis,
+        textAnalysis: preferences.text ? textAnalysis : null,
         voiceAnalysis,
       })
 
@@ -362,16 +394,24 @@ export default function Assessment() {
           )}
 
           {activeStep === 4 && (
-            <ContextStep
-              context={context}
-              setContext={setContext}
-              onSubmit={submitContext}
-            />
+            preferences.context ? (
+              <ContextStep
+                context={context}
+                setContext={setContext}
+                onSubmit={submitContext}
+                onSkip={skipContext}
+              />
+            ) : (
+              <ContextOffStep onContinue={() => moveTo(5)} />
+            )
           )}
 
           {activeStep === 5 && (
             <SummaryStep
               complete={complete}
+              preferences={preferences}
+              textState={textState}
+              contextSkipped={contextSkipped}
               isRunning={isRunning}
               processingLabel={processingLabel}
               onRun={run}
@@ -391,8 +431,8 @@ export default function Assessment() {
           <div className="aside-status">
             <StatusLine label="Facial expression" done={complete.face} />
             <StatusLine label="Voice characteristics" done={complete.voice} />
-            <StatusLine label="Written reflection" done={complete.text} />
-            <StatusLine label="Current context" done={complete.context} />
+            <StatusLine label={!preferences.text ? 'Text analysis off' : textState === 'skipped' ? 'Text analysis skipped' : 'Written reflection'} done={complete.text} />
+            <StatusLine label={!preferences.context ? 'Context off' : contextSkipped ? 'Context skipped' : 'Current context'} done={complete.context} />
           </div>
           <p className="aside-disclaimer">This is a wellness-oriented prototype, not a medical assessment.</p>
         </Card>
@@ -750,7 +790,7 @@ function TextStep({
               event.target.value
             )
 
-            if (done) {
+            if (done || skipped) {
               onReset()
             }
 
@@ -816,29 +856,34 @@ function TextStep({
 
             </Button>
 
+            <Button variant="secondary" onClick={onSkip}>
+              Skip text analysis
+            </Button>
+
 
           </>
 
-        ) : skipped ? (
-          null
-        ) : enabled ? (
-
-          <Button
-            onClick={onAnalyze}
-            disabled={
-              state === 'analyzing' ||
-              reflection.trim().length < 12
-            }
-          >
-
-            {state === 'analyzing'
-              ? 'Analyzing...'
-              : 'Analyze response'}
-
-          </Button>
-
         ) : (
-          <Button onClick={onSkip}>Continue without text analysis</Button>
+          <>
+            {enabled && !skipped && (
+              <Button
+                onClick={onAnalyze}
+                disabled={
+                  state === 'analyzing' ||
+                  reflection.trim().length < 12
+                }
+              >
+                {state === 'analyzing' ? 'Analyzing...' : 'Analyze response'}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={onSkip}
+              disabled={state === 'analyzing'}
+            >
+              {enabled ? 'Skip text analysis' : 'Continue without text analysis'}
+            </Button>
+          </>
         )}
 
       </div>
@@ -857,6 +902,7 @@ function ContextStep({
   context,
   setContext,
   onSubmit,
+  onSkip,
 }) {
 
   const update = (
@@ -1084,6 +1130,10 @@ function ContextStep({
             Continue to summary
           </Button>
 
+          <Button type="button" variant="secondary" onClick={onSkip}>
+            Skip context
+          </Button>
+
         </div>
 
       </form>
@@ -1098,8 +1148,29 @@ function ContextStep({
    SUMMARY STEP
 ============================================================ */
 
+function ContextOffStep({ onContinue }) {
+  return (
+    <Card className="assessment-card">
+      <div className="assessment-card__header">
+        <div>
+          <p className="eyebrow">SIGNAL 04</p>
+          <h2>Context is turned off</h2>
+          <p>Your workload and sleep answers will not be requested or used in this assessment.</p>
+        </div>
+        <span className="step-icon"><ClipboardList size={21} /></span>
+      </div>
+      <div className="stage-actions">
+        <Button variant="secondary" onClick={onContinue}>Skip context and continue</Button>
+      </div>
+    </Card>
+  )
+}
+
 function SummaryStep({
   complete,
+  preferences,
+  textState,
+  contextSkipped,
   isRunning,
   processingLabel,
   onRun,
@@ -1128,9 +1199,8 @@ function SummaryStep({
           </h2>
 
           <p>
-            Your available signals will now be
-            combined into a wellness-oriented
-            estimate.
+            Only signals enabled in your profile are included. Model results
+            are summarized separately from the rule-based wellness estimate.
           </p>
 
         </div>
@@ -1158,12 +1228,12 @@ function SummaryStep({
         />
 
         <StatusLine
-          label="Text analyzed"
+          label={!preferences.text ? 'Text analysis off' : textState === 'skipped' ? 'Text analysis skipped' : 'Text analyzed'}
           done={complete.text}
         />
 
         <StatusLine
-          label="Context provided"
+          label={!preferences.context ? 'Context off' : contextSkipped ? 'Context skipped' : 'Context provided'}
           done={complete.context}
         />
 

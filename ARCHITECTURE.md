@@ -13,7 +13,7 @@ React page/component
   -> MySQL or local inference service
 ```
 
-The Python service handles model-specific preprocessing and inference separately from account, preferences, and assessment persistence.
+The Python service handles model-specific preprocessing and inference separately from account, preferences, and assessment persistence. The Express backend builds explainability reports from saved model predictions. It uses the Gemini API for the overview when a backend API key is configured, and falls back to a deterministic score-based report when no key is configured or the API is unavailable.
 
 ## Backend: Express MVC Layers
 
@@ -33,9 +33,9 @@ The public API paths and response payloads are unchanged.
 
 `face_service/main.py` creates the FastAPI app and includes the routers. Run it with the existing `uvicorn main:app` command from `face_service/`.
 
-- `routers/` validates HTTP requests and dispatches face, text, voice, and health requests.
+- `routers/` validates HTTP requests and dispatches face, text, voice, report, and health requests.
 - `services/` performs modality-specific preprocessing and prediction.
-- `model_registry.py` lazily loads and caches each Hugging Face model and processor.
+- `model_registry.py` lazily loads and caches each Hugging Face model and processor, including the report-writing model.
 - `config.py` centralizes model IDs, limits, device selection, and synchronization locks.
 
 The service preserves `/health`, `/analyze-frame`, `/analyze-text`, and `/analyze-voice`.

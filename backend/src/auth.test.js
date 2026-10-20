@@ -15,6 +15,6 @@ test('password hashes verify the original password without storing it directly',
 test('signup validates name, email, and password length', () => {
   assert.equal(validateCredentials({ name: 'A', email: 'user@example.com', password: 'long-password-123' }, true), 'Enter a name between 2 and 100 characters.')
   assert.equal(validateCredentials({ name: 'WellNexa User', email: 'not-an-email', password: 'long-password-123' }, true), 'Enter a valid email address.')
-  assert.equal(validateCredentials({ name: 'WellNexa User', email: 'user@example.com', password: 'short' }, true), 'Password must be between 12 and 128 characters.')
+  assert.equal(validateCredentials({ name: 'WellNexa User', email: 'user@example.com', password: 'short' }, true), 'Password must be between 6 and 128 characters.')
   assert.equal(validateCredentials({ name: 'WellNexa User', email: 'user@example.com', password: 'long-password-123' }, true), '')
 })

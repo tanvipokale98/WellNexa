@@ -22,6 +22,8 @@ export const getWellnessData = () => Promise.all([
   request('/assessments'),
 ])
 
+export const getAssessmentReport = (id) => request(`/assessments/${id}/report`)
+
 export const signup = (data) => request('/auth/signup', {
   method: 'POST',
   body: JSON.stringify(data),

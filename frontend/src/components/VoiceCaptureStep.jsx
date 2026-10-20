@@ -124,7 +124,7 @@ export default function VoiceCaptureStep({ enabled, completed, voiceAnalysis, on
           <h2>Voice emotion estimate</h2>
           <p>
             {enabled
-              ? 'Record up to 15 seconds of English speech. Audio is analyzed by the local Python model and is not saved.'
+              ? 'Record up to 15 seconds of English speech. Audio is analyzed locally and is not saved.'
               : 'Voice analysis is off in your profile. You can enable it in Profile preferences.'}
           </p>
         </div>
@@ -156,7 +156,7 @@ export default function VoiceCaptureStep({ enabled, completed, voiceAnalysis, on
                       : 'Voice analysis is off'}
             </strong>
             {voiceAnalysis && (
-              <span>Top estimate confidence {Math.round(voiceAnalysis.confidence * 100)}%</span>
+              <span>Top class model score {Math.round(voiceAnalysis.confidence * 100)}%</span>
             )}
           </>
         )}
@@ -175,7 +175,13 @@ export default function VoiceCaptureStep({ enabled, completed, voiceAnalysis, on
               <b>{Math.round(item.score * 100)}%</b>
             </div>
           ))}
-          <small>Vocal expression estimate only. It cannot determine mood, stress, or mental health.</small>
+          <small>
+            The model analyzed {voiceAnalysis.segmentsAnalyzed || 1} audio window(s){voiceAnalysis.segmentsAnalyzed > 1 ? ', with overlapping 4-second windows averaged together' : ''}.
+            {voiceAnalysis.supportedLanguages?.length
+              ? ` This English checkpoint estimates angry, calm, disgust, fearful, happy, sad, or surprised expression from vocal cues. Accent, spontaneous speech, and recording conditions can affect results.`
+              : ' Speech emotion estimates can vary with language, accent, recording conditions, and natural speaking style.'}
+            {' '}It cannot determine mood, stress, or mental health.
+          </small>
         </section>
       )}
 

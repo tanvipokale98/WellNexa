@@ -175,6 +175,7 @@ function App() {
           <Route path="/assessment" element={<Assessment />} />
           <Route path="/results" element={<Results />} />
           <Route path="/history" element={<History />} />
+          <Route path="/history/:assessmentId" element={<History />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>

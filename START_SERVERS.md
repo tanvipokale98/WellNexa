@@ -16,6 +16,8 @@ Copy-Item backend/.env.example backend/.env
 notepad backend/.env
 ```
 
+To enable Gemini AI-written report overviews, create an API key in [Google AI Studio](https://aistudio.google.com/api-keys) and set `GEMINI_API_KEY` in `backend/.env`. The default model is `gemini-3.8-flash`; change `GEMINI_MODEL` if needed. Keep the key in the backend environment only. Without the key, reports use the built-in score-based explanation.
+
 Install backend packages:
 
 ```powershell
@@ -41,6 +43,8 @@ py -3.13 -m venv .venv
 cd ..
 ```
 
+For an existing Python environment, install the dependencies with `python -m pip install -r requirements.txt` from `face_service/`.
+
 ## Start the Servers
 
 Start MySQL first using your local MySQL service or installation. Then open three PowerShell terminals in the workspace.
@@ -52,7 +56,7 @@ cd face_service
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-This service handles text, voice, and face model inference. Model weights are downloaded lazily the first time each signal is analyzed. The speech model is large, so its first download and CPU inference may take a while.
+This service handles text, voice, and face model inference. Model weights are downloaded lazily the first time each signal is analyzed. The English voice model uses an INT8 ONNX checkpoint of about 95 MB and runs with the installed ONNX Runtime CPU provider.
 
 **Terminal 2: Express API**
 
@@ -62,6 +66,8 @@ npm run dev
 ```
 
 The API creates or migrates the WellNexa tables at startup. It expects MySQL on `127.0.0.1:3306` and the inference service on `127.0.0.1:8000` by default.
+
+Explainability report overviews use Gemini when the backend API key is configured. The request contains only available model prediction labels and scores plus their comparison; reflection text, face frames, audio, account identity, and workload/sleep context are not sent. Gemini free-tier requests may be used by Google to improve its products, so use the score-based fallback if you do not want model outputs sent to that service. Without a key, no report-generation API is called. The face, text, and voice models still download their own weights on first use.
 
 **Terminal 3: React frontend**
 

@@ -47,7 +47,7 @@ def test_health_does_not_load_the_model():
     health = response.json()
     assert health["model"] == "phamquiluan/ResidualMaskingNetwork"
     assert health["textModel"] == "j-hartmann/emotion-english-distilroberta-base"
-    assert health["voiceModel"] == "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition"
+    assert health["voiceModel"] == "onnx-community/wav2vec2-emotion-recognition-ONNX"
     assert health["loadedModels"] == {"face": False, "text": False, "voice": False}
 
 

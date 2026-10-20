@@ -1,4 +1,4 @@
-# Model Workflow
+﻿# Model Workflow
 
 This document describes how WellNexa moves from user input to model inference, result aggregation, and assessment storage. It covers the shared pipeline used by the face, text, and voice checks, followed by a deeper explanation of each signal-specific model pipeline and the operational constraints that matter in production.
 
@@ -157,9 +157,10 @@ The voice model estimates emotion from spoken audio, allowing users to record a 
 
 ### Checkpoint
 
-- `ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition`
-- Task: eight-class speech emotion recognition with a larger Wav2Vec2/XLSR-based classifier
-- Audio language context: English speech emotion classification
+- `onnx-community/wav2vec2-emotion-recognition-ONNX` (default)
+- Task: seven-class English speech emotion classification using a quantized Wav2Vec2-Base checkpoint
+- Model weights: about 95 MB for the INT8 ONNX file, compared with about 378 MB for the prior Wav2Vec2-Base checkpoint and about 1.2 GB for the older multilingual checkpoint
+- `VOICE_MODEL_ID` can override the default. The older `ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition` checkpoint remains supported with its matching custom classifier head.
 
 ### Workflow
 
@@ -172,13 +173,14 @@ The voice model estimates emotion from spoken audio, allowing users to record a 
 7. The waveform is resampled to 16 kHz, which is the expected input format for the wav2vec2 model.
 8. Clips shorter than two seconds are rejected.
 9. The feature extractor prepares the waveform for inference.
-10. The model outputs softmax scores for each speech-emotion class.
-11. The app shows the dominant predicted emotion and the class scores in the UI.
-12. The audio is discarded after inference, while compact metadata is stored with the assessment.
+10. The default English checkpoint is loaded using Transformers standard audio classification model. The older XLSR English checkpoint uses its matching custom dense -> tanh -> output head and strictly loads its `model.safetensors` weights.
+11. Recordings up to four seconds are classified as one segment. Longer recordings are classified in overlapping four-second windows, and the service averages the per-window class distributions. This reduces the effect of treating a long reflection as one model input; it is not a claim that accuracy has improved.
+12. The app shows the dominant predicted emotion, the averaged class scores, and the number of analyzed windows in the UI.
+13. The audio is discarded after inference, while compact metadata is stored with the assessment.
 
 ### Output classes
 
-The default voice checkpoint covers angry, calm, disgust, fearful, happy, neutral, sad, and surprised. If `VOICE_MODEL_ID` is overridden, the app uses whatever labels are provided by the selected SER checkpoint.
+The default voice checkpoint returns seven classes: angry, calm, disgust, fearful, happy, sad, and surprised. It is intended for English speech and does not transcribe words. If `VOICE_MODEL_ID` is overridden, the app uses whatever labels are provided by the selected SER checkpoint.
 
 ### Storage behavior
 
@@ -194,7 +196,7 @@ The recorded audio is not kept after inference, which reduces privacy risk and k
 
 ### Limitations
 
-Speech emotion recognition remains sensitive to microphone quality, noise, accent, and real-world speaking style. The default checkpoint reports 82.23% evaluation accuracy on its model card, but that benchmark should not be treated as a guarantee for any individual voice sample or interpreted as a clinical or mental-health diagnosis.
+Speech emotion recognition remains sensitive to microphone quality, noise, accent, and real-world speaking style. The selected model card reports 79.94% validation accuracy and 79.65% F1 on its combined acted-speech datasets; these are model-author-reported results, not a guarantee for natural user recordings. It estimates vocal-expression classes and is not a clinical or mental-health diagnosis. The app does not transcribe voice or use pitch as a separate emotion classifier; adding those signals would require labeled, representative recordings and held-out evaluation before their scores could be combined responsibly.
 
 ## 7. How Model Outputs Are Combined into the User Assessment
 
@@ -204,7 +206,11 @@ The application intentionally separates three layers:
 - model emotion estimate
 - overall wellness score
 
-The model outputs help contextualize the reflection but do not define the assessment outcome by themselves. The wellness score is computed in a separate rule-based way from the user’s reflection wording and other assessment fields. In other words, the emotion models are supplemental signals, not the authoritive decision layer.
+The user-facing model report lists each available model's top class and returned score, then notes whether at least two models share a top class. It does not average confidence scores across models because they use different modalities and their scores are not calibrated against each other. Label agreement is a descriptive comparison, not evidence that the labels are correct.
+
+The wellness score is computed separately using the application's reflection-wording rules and user-provided context. The face, text, and voice outputs do not increase or decrease that score.
+
+Each saved assessment also gets a detailed explainability report. When `GEMINI_API_KEY` is configured, the Express backend sends available model labels and scores plus their comparison to Gemini for a plain-language overview. It does not send the reflection, raw face frames, audio, name, or workload/sleep context. If no key is configured or the API is unavailable, it creates a deterministic score-based overview instead. The full report is stored in the assessment row's `ai_report` JSON column and shown from the History detail view. Older assessments generate and save their report the first time they are opened.
 
 This leads to a few important design principles:
 
@@ -226,7 +232,7 @@ The project is careful to position these inference results as supplementary anal
 
 Key constraints:
 
-- all checkpoints are research-oriented and English-focused
+- the voice and text checkpoints are English-focused
 - performance varies across users, languages, and real-world conditions
 - the models can misclassify or underperform on short or unusual inputs
 - the outputs are not calibrated for clinical decision-making
@@ -244,5 +250,4 @@ The model pipeline is straightforward but intentionally conservative:
 - return a compact summary
 - store only the summary, not the raw media
 - keep the overall WellNexa wellness score separate from the model prediction
-
 This structure helps preserve privacy, keeps the backend simple, and ensures the model outputs are presented as estimates rather than clinical claims.

@@ -7,10 +7,10 @@ import torch
 FACE_MODEL_ID = os.getenv("FACE_MODEL_ID", "phamquiluan/ResidualMaskingNetwork")
 FACE_MODEL_FILE = os.getenv("FACE_MODEL_FILE", "onnx/resmasking_int8.onnx")
 TEXT_MODEL_ID = os.getenv("TEXT_MODEL_ID", "j-hartmann/emotion-english-distilroberta-base")
-VOICE_MODEL_ID = os.getenv(
-    "VOICE_MODEL_ID",
-    "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
-)
+ENGLISH_VOICE_MODEL_ID = "onnx-community/wav2vec2-emotion-recognition-ONNX"
+VOICE_ONNX_FILENAME = "onnx/model_int8.onnx"
+CUSTOM_HEAD_VOICE_MODEL_ID = "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition"
+VOICE_MODEL_ID = os.getenv("VOICE_MODEL_ID", ENGLISH_VOICE_MODEL_ID)
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_PIXELS = 16_000_000

@@ -1,12 +1,12 @@
 .auth-page {
-  --auth-ink: #203239;
-  --auth-muted: #6c7a80;
-  --auth-teal: #176b66;
-  --auth-border: #dce5e3;
+  --auth-ink: #18233f;
+  --auth-muted: #74819b;
+  --auth-accent: #5367d9;
+  --auth-border: #e1e6ef;
   display: grid;
   grid-template-columns: minmax(310px, 0.8fr) minmax(430px, 1.2fr);
   min-height: 100svh;
-  background: #f5f8f7;
+  background: #f6f8fc;
   color: var(--auth-ink);
 }
 
@@ -16,7 +16,9 @@
   justify-content: space-between;
   min-height: 100%;
   padding: clamp(32px, 5vw, 76px);
-  background: #174b4c;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(111, 129, 242, 0.2), transparent 30%),
+    linear-gradient(145deg, #17213e, #202e5e);
   color: #f4fbf8;
 }
 
@@ -34,9 +36,9 @@
   width: 42px;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid #8ec6b9;
-  border-radius: 10px;
-  color: #a9dfd0;
+  border: 1px solid rgba(179, 190, 255, 0.45);
+  border-radius: 12px;
+  color: #c4ccff;
 }
 
 .auth-brand b {
@@ -50,14 +52,14 @@
 
 .auth-kicker {
   margin: 0 0 12px;
-  color: var(--auth-teal);
+  color: var(--auth-accent);
   font-size: 12px;
   font-weight: 750;
   letter-spacing: 1.2px;
 }
 
 .auth-aside .auth-kicker {
-  color: #a9dfd0;
+  color: #c4ccff;
 }
 
 .auth-aside__copy h1 {
@@ -70,13 +72,13 @@
 
 .auth-aside__copy > p:last-child {
   max-width: 370px;
-  color: #d1e4df;
+  color: #d7def5;
   font-size: 16px;
   line-height: 1.65;
 }
 
 .auth-aside__foot {
-  color: #c2d8d3;
+  color: #b9c4e4;
   font-size: 13px;
 }
 
@@ -125,15 +127,15 @@
   gap: 11px;
   padding: 0 13px;
   border: 1px solid var(--auth-border);
-  border-radius: 7px;
+  border-radius: 11px;
   background: #fff;
   color: #7e8c8f;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .auth-input-wrap:focus-within {
-  border-color: #4b9b89;
-  box-shadow: 0 0 0 3px rgb(75 155 137 / 14%);
+  border-color: var(--auth-accent);
+  box-shadow: 0 0 0 3px rgb(83 103 217 / 14%);
 }
 
 .auth-input-wrap input {
@@ -172,8 +174,8 @@
   gap: 10px;
   margin-top: 4px;
   border: 0;
-  border-radius: 7px;
-  background: var(--auth-teal);
+  border-radius: 11px;
+  background: var(--auth-accent);
   color: #fff;
   font: inherit;
   font-size: 14px;
@@ -184,7 +186,7 @@
 
 .auth-submit:hover:not(:disabled) {
   transform: translateY(-1px);
-  background: #105650;
+  background: #4358c7;
 }
 
 .auth-submit:disabled {
@@ -209,7 +211,7 @@
 }
 
 .auth-switch a {
-  color: var(--auth-teal);
+  color: var(--auth-accent);
   font-weight: 700;
   text-decoration: none;
 }

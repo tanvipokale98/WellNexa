@@ -48,11 +48,13 @@ export function ScoreRing({
   score,
   size = 'large',
 }) {
+  const scoreColor = score >= 65 ? '#d85a68' : score >= 35 ? '#d29136' : '#459c7e'
+
   return (
     <div
       className={`score-ring score-ring--${size}`}
-      style={{ '--score': `${score * 3.6}deg` }}
-      aria-label={`Stress score ${score} out of 100`}
+      style={{ '--score': `${score * 3.6}deg`, '--score-color': scoreColor }}
+      aria-label={`Wellness estimate ${score} out of 100`}
     >
       <div className="score-ring__inner">
         <strong>{score}</strong>

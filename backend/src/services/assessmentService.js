@@ -1,3 +1,5 @@
+import { generateModelReport, getReportEmotionSummary } from './reportService.js'
+
 const concernTerms = [
   'anxious', 'anxiety', 'afraid', 'fear', 'worried', 'worry', 'panic',
   'overwhelmed', 'stressed', 'stress', 'exhausted', 'pressure', 'sad',
@@ -44,23 +46,24 @@ export function analyzeReflection(reflection) {
     positiveCount,
   }
 }
-
-export function buildAssessment({ reflection, context, textAnalysis }) {
-  const analysis = analyzeReflection(reflection)
-  const workload = Math.max(0, Math.min(10, Number(context.workload) || 0))
-  const sleepImpact = { Poor: 18, Average: 8, Good: 0 }[context.sleepQuality] ?? 8
-  const contextScore = 20 + workload * 5 + sleepImpact
-  const stressScore = Math.round(Math.max(0, Math.min(100, analysis.score * 0.65 + contextScore * 0.35)))
-  const stressLevel = stressScore >= 65 ? 'High' : stressScore >= 35 ? 'Moderate' : 'Low'
-  const primaryEmotion = textAnalysis?.emotion ?? analysis.emotion
-  const secondaryEmotion = primaryEmotion === 'Neutral' ? 'Calm' : 'Neutral'
-  const primaryShare = Math.max(35, Math.min(80, 50 + (analysis.concernCount - analysis.positiveCount) * 8))
-  const secondaryShare = Math.round((100 - primaryShare) * 0.65)
-  const emotions = [
-    { name: primaryEmotion, value: primaryShare },
-    { name: secondaryEmotion, value: secondaryShare },
-    { name: 'Other', value: 100 - primaryShare - secondaryShare },
+export function buildAssessment({ reflection, context, textAnalysis, faceAnalysis, voiceAnalysis }) {
+  const hasReflection = typeof reflection === 'string' && reflection.trim().length > 0
+  const analysis = analyzeReflection(hasReflection ? reflection : '')
+  const hasContext = Boolean(context)
+  const workload = hasContext ? Math.max(0, Math.min(10, Number(context.workload) || 0)) : null
+  const sleepImpact = hasContext ? ({ Poor: 18, Average: 8, Good: 0 }[context.sleepQuality] ?? 8) : null
+  const contextScore = hasContext ? 20 + workload * 5 + sleepImpact : null
+  const scoreInputs = [
+    ...(hasReflection ? [{ score: analysis.score, weight: 0.65 }] : []),
+    ...(hasContext ? [{ score: contextScore, weight: 0.35 }] : []),
   ]
+  const totalWeight = scoreInputs.reduce((sum, item) => sum + item.weight, 0)
+  const stressScore = Math.round(totalWeight
+    ? scoreInputs.reduce((sum, item) => sum + item.score * item.weight, 0) / totalWeight
+    : 50)
+  const stressLevel = stressScore >= 65 ? 'High' : stressScore >= 35 ? 'Moderate' : 'Low'
+  const report = generateModelReport({ faceAnalysis, textAnalysis, voiceAnalysis })
+  const { primaryEmotion, secondaryEmotion } = getReportEmotionSummary(report)
   const createdAt = new Date()
 
   return {
@@ -68,16 +71,25 @@ export function buildAssessment({ reflection, context, textAnalysis }) {
     stressLevel,
     primaryEmotion,
     secondaryEmotion,
-    emotions,
-    text: textAnalysis ?? { indicators: analysis.indicators },
+    emotions: [],
+    report,
+    text: textAnalysis ?? { indicators: hasReflection ? analysis.indicators : [] },
     context,
     contributions: [
-      { name: 'Reported workload', amount: workload * 10, level: 'Based on your response' },
-      { name: 'Written reflection', amount: Math.min(100, analysis.score), level: 'Rule-based estimate' },
-      { name: 'Sleep quality', amount: sleepImpact * 4, level: 'Based on your response' },
+      ...(hasContext ? [
+        { name: 'Reported workload', amount: workload * 10, level: 'Based on your response' },
+      ] : []),
+      ...(hasReflection ? [
+        { name: 'Written reflection', amount: Math.min(100, analysis.score), level: 'Rule-based estimate' },
+      ] : []),
+      ...(hasContext ? [
+        { name: 'Sleep quality', amount: sleepImpact * 4, level: 'Based on your response' },
+      ] : []),
     ],
     createdAt,
-    completedAt: createdAt.toLocaleString(),
-    shortDate: createdAt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    // Send a timezone-explicit instant; the browser formats it in the user's
+    // local timezone for display.
+    completedAt: createdAt.toISOString(),
+    shortDate: createdAt.toISOString(),
   }
 }

@@ -16,11 +16,12 @@ export async function signup(request, response, next) {
   if (validationError) return response.status(400).json({ error: validationError })
 
   try {
-    const user = await createAccount(request.body)
-    if (!user) return response.status(409).json({ error: 'An account with this email already exists.' })
-    const token = await createSession(user.id)
-    response.cookie(sessionCookieName, token, { ...sessionCookieOptions, maxAge: sessionDurationMs })
-    response.status(201).json({ user })
+    const account = await createAccount(request.body)
+    if (!account) return response.status(409).json({ error: 'An account with this email already exists.' })
+    response.cookie(sessionCookieName, account.sessionToken, { ...sessionCookieOptions, maxAge: sessionDurationMs })
+    response.status(201).json({
+      user: publicProfile(account),
+    })
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       return response.status(409).json({ error: 'An account with this email already exists.' })

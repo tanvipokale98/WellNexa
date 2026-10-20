@@ -21,7 +21,7 @@ Set `DB_USER` and `DB_PASSWORD` to a MySQL account with database-creation privil
 
 ## Accounts
 
-Create an account at `/signup` with a name, email, and password of at least 12 characters. Sign in at `/login`; sign-out is available from the app header. Passwords are stored as scrypt hashes. Sessions use a random, database-backed token in an HTTP-only, SameSite=Lax cookie with a seven-day lifetime. Authentication attempts are rate-limited, and assessment history/preferences are scoped to the signed-in profile.
+Create an account at `/signup` with a name, email, and password of 6 to 128 characters. Sign in at `/login`; sign-out is available from the app header. Passwords are stored as scrypt hashes. Sessions use a random, database-backed token in an HTTP-only, SameSite=Lax cookie with a seven-day lifetime. Authentication attempts are rate-limited, and assessment history/preferences are scoped to the signed-in profile.
 
 Email verification and password-reset email are not configured. Before production deployment, serve the app over HTTPS, set `NODE_ENV=production`, configure `FRONTEND_ORIGIN` for the deployed frontend, and add an email delivery provider if verification or password recovery is required.
 
@@ -74,7 +74,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The first inference downloads the selected Hugging Face checkpoints. Defaults are `phamquiluan/ResidualMaskingNetwork` for facial expressions, `j-hartmann/emotion-english-distilroberta-base` for English written emotion classification, and `ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition` for speech emotion recognition. Override them with `FACE_MODEL_ID`, `TEXT_MODEL_ID`, and `VOICE_MODEL_ID` when starting the Python service. The default face model uses the repository's quantized ONNX export (`onnx/resmasking_int8.onnx`); override `FACE_MODEL_FILE` to choose a different file from that repository.
+The first inference downloads the selected Hugging Face checkpoints. Defaults are `phamquiluan/ResidualMaskingNetwork` for facial expressions, `j-hartmann/emotion-english-distilroberta-base` for English written emotion classification, and `onnx-community/wav2vec2-emotion-recognition-ONNX` for English speech emotion recognition (about 95 MB for the INT8 voice model). Override them with `FACE_MODEL_ID`, `TEXT_MODEL_ID`, and `VOICE_MODEL_ID` when starting the Python service. The default face model uses the repository's quantized ONNX export (`onnx/resmasking_int8.onnx`); override `FACE_MODEL_FILE` to choose a different file from that repository.
 
 Camera and microphone access start only after the user chooses to run those checks. Face sampling is limited to 15 frames; voice recording is limited to 15 seconds in the UI and 30 seconds at the API. The text model accepts reflections from 12 to 500 characters. Text/audio are sent to the local Python service. Audio and face frames are discarded after inference; the written reflection and compact model summaries are stored with the assessment. Text and speech estimates are emotion classifications, not measures of actual mood, stress, or mental health. The overall wellness score remains the separate rule-based reflection/context estimate.
 

@@ -1,7 +1,6 @@
 
 import { useState } from 'react'
 import {
-  Bell,
   BrainCircuit,
   ClipboardPlus,
   History,
@@ -16,7 +15,6 @@ import {
   NavLink,
   Outlet,
   useNavigate,
-  useLocation,
 } from 'react-router-dom'
 import { useWellness } from '../../state/wellnessContext'
 
@@ -44,17 +42,8 @@ const links = [
   },
 ]
 
-const pageNames = {
-  '/': 'Dashboard',
-  '/assessment': 'Assessment',
-  '/results': 'Assessment results',
-  '/history': 'Assessment history',
-  '/profile': 'Your profile',
-}
-
 export default function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const location = useLocation()
   const navigate = useNavigate()
   const { profile, logout } = useWellness()
   const displayName = profile?.displayName ?? 'Loading profile'
@@ -135,6 +124,11 @@ export default function AppShell() {
             <Settings size={17} />
           </div>
 
+          <button className="sidebar-logout" onClick={signOut}>
+            <LogOut size={17} />
+            <span>Log out</span>
+          </button>
+
           <p>
             Wellness insights, not medical advice.
           </p>
@@ -150,45 +144,13 @@ export default function AppShell() {
       )}
 
       <main className="main-area">
-        <header className="topbar">
-          <button
-            className="menu-button"
-            aria-label="Open menu"
-            onClick={() => setDrawerOpen(true)}
-          >
-            <Menu size={21} />
-          </button>
-
-          <div>
-            <p className="eyebrow">
-              {pageNames[location.pathname] || 'WellNexa'}
-            </p>
-            <strong>Welcome, {displayName}</strong>
-          </div>
-
-          <div className="topbar__actions">
-            <button
-              className="icon-button"
-              aria-label="Sign out"
-              onClick={signOut}
-              title="Sign out"
-            >
-              <LogOut size={18} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label="Notifications"
-            >
-              <Bell size={19} />
-              <span></span>
-            </button>
-
-            <div className="topbar__user">
-              <span className="avatar">T</span>
-              <span>{displayName}</span>
-            </div>
-          </div>
-        </header>
+        <button
+          className="menu-button mobile-menu-trigger"
+          aria-label="Open menu"
+          onClick={() => setDrawerOpen(true)}
+        >
+          <Menu size={21} />
+        </button>
 
         <div className="page">
           <Outlet />

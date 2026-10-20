@@ -25,8 +25,8 @@ export function validateCredentials({ name, email, password }, requireName = fal
   if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return 'Enter a valid email address.'
   }
-  if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
-    return 'Password must be between 12 and 128 characters.'
+  if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
+    return 'Password must be between 6 and 128 characters.'
   }
   return ''
 }
@@ -74,8 +74,21 @@ export async function createAccount({ name, email, password, userType = 'Student
       await connection.rollback()
       return null
     }
+
+    const sessionToken = randomBytes(32).toString('base64url')
+    const expiresAt = new Date(Date.now() + sessionDurationMs)
+    await connection.execute(
+      'INSERT INTO sessions (token_hash, profile_id, expires_at) VALUES (?, ?, ?)',
+      [hashSessionToken(sessionToken), result.profileId, expiresAt],
+    )
     await connection.commit()
-    return { id: result.profileId, displayName: name.trim(), email: normalizeEmail(email), userType }
+    return {
+      id: result.profileId,
+      displayName: name.trim(),
+      email: normalizeEmail(email),
+      userType,
+      sessionToken,
+    }
   } catch (error) {
     await connection.rollback()
     throw error

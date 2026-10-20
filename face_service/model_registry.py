@@ -1,16 +1,29 @@
 from typing import Any
 
 from huggingface_hub import hf_hub_download
+import onnxruntime as ort
+from safetensors.torch import load_file
 from transformers import (
     AutoImageProcessor,
     AutoModelForAudioClassification,
     AutoModelForImageClassification,
     AutoModelForSequenceClassification,
-    AutoProcessor,
+    AutoFeatureExtractor,
     AutoTokenizer,
+    Wav2Vec2Config,
 )
 
-from config import DEVICE, FACE_MODEL_FILE, FACE_MODEL_ID, MODEL_LOCK, TEXT_MODEL_ID, VOICE_MODEL_ID
+from config import (
+    DEVICE,
+    FACE_MODEL_FILE,
+    FACE_MODEL_ID,
+    CUSTOM_HEAD_VOICE_MODEL_ID,
+    ENGLISH_VOICE_MODEL_ID,
+    MODEL_LOCK,
+    TEXT_MODEL_ID,
+    VOICE_MODEL_ID,
+    VOICE_ONNX_FILENAME,
+)
 from models.voice_emotion import VoiceEmotionClassifier
 
 FACE_MODEL: Any = None
@@ -78,29 +91,33 @@ def load_voice_model() -> tuple[Any, Any]:
     if VOICE_MODEL is None or VOICE_PROCESSOR is None:
         with MODEL_LOCK:
             if VOICE_MODEL is None or VOICE_PROCESSOR is None:
-                VOICE_PROCESSOR = AutoProcessor.from_pretrained(VOICE_MODEL_ID)
+                VOICE_PROCESSOR = AutoFeatureExtractor.from_pretrained(VOICE_MODEL_ID)
 
-                try:
-                    VOICE_MODEL = AutoModelForAudioClassification.from_pretrained(VOICE_MODEL_ID)
-                except Exception:
-                    VOICE_MODEL, loading_info = VoiceEmotionClassifier.from_pretrained(
-                        VOICE_MODEL_ID,
-                        output_loading_info=True,
+                if VOICE_MODEL_ID == ENGLISH_VOICE_MODEL_ID:
+                    checkpoint_path = hf_hub_download(
+                        repo_id=VOICE_MODEL_ID,
+                        filename=VOICE_ONNX_FILENAME,
                     )
-                    missing_head_weights = [
-                        key for key in loading_info["missing_keys"] if key.startswith("classifier.")
-                    ]
-                    unexpected_head_weights = [
-                        key for key in loading_info["unexpected_keys"] if key.startswith("classifier.")
-                    ]
-                    if missing_head_weights or unexpected_head_weights:
-                        VOICE_MODEL = None
-                        VOICE_PROCESSOR = None
-                        raise RuntimeError(
-                            "Voice checkpoint classifier weights did not match the model head: "
-                            f"missing={missing_head_weights}, unexpected={unexpected_head_weights}"
-                        )
+                    VOICE_MODEL = ort.InferenceSession(
+                        checkpoint_path,
+                        providers=["CPUExecutionProvider"],
+                    )
+                elif VOICE_MODEL_ID == CUSTOM_HEAD_VOICE_MODEL_ID:
+                    # This older English checkpoint has a custom head that
+                    # differs from Transformers' standard audio classifier.
+                    config = Wav2Vec2Config.from_pretrained(VOICE_MODEL_ID)
+                    checkpoint_path = hf_hub_download(
+                        repo_id=VOICE_MODEL_ID,
+                        filename="model.safetensors",
+                    )
+                    VOICE_MODEL = VoiceEmotionClassifier(config)
+                    VOICE_MODEL.load_state_dict(load_file(checkpoint_path), strict=True)
+                else:
+                    # Standard Transformers audio-classification checkpoints
+                    # can be loaded directly through the AutoModel interface.
+                    VOICE_MODEL = AutoModelForAudioClassification.from_pretrained(VOICE_MODEL_ID)
 
-                VOICE_MODEL.to(DEVICE)
-                VOICE_MODEL.eval()
+                if VOICE_MODEL_ID != ENGLISH_VOICE_MODEL_ID:
+                    VOICE_MODEL.to(DEVICE)
+                    VOICE_MODEL.eval()
     return VOICE_PROCESSOR, VOICE_MODEL

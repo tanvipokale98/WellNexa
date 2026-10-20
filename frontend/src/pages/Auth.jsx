@@ -109,10 +109,10 @@ export default function Auth() {
                 <input
                   autoComplete={isSignup ? 'new-password' : 'current-password'}
                   maxLength={128}
-                  minLength={12}
+                  minLength={6}
                   name="password"
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder={isSignup ? 'At least 12 characters' : 'Your password'}
+                  placeholder={isSignup ? 'At least 6 characters' : 'Your password'}
                   required
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -136,7 +136,7 @@ export default function Auth() {
                   <input
                     autoComplete="new-password"
                     maxLength={128}
-                    minLength={12}
+                    minLength={6}
                     name="confirmPassword"
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     placeholder="Enter your password again"
@@ -162,7 +162,7 @@ export default function Auth() {
               {isSignup ? 'Sign in' : 'Create an account'}
             </Link>
           </p>
-          {isSignup && <p className="auth-password-note">Use at least 12 characters. Your password is stored as a secure hash.</p>}
+          {isSignup && <p className="auth-password-note">Use at least 6 characters. Your password is stored as a secure hash.</p>}
         </div>
       </section>
     </main>
