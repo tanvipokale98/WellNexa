@@ -1,11 +1,11 @@
 
 import { useState } from 'react'
 import {
-  Bell,
   BrainCircuit,
   ClipboardPlus,
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   Settings,
   UserRound,
@@ -14,8 +14,9 @@ import {
 import {
   NavLink,
   Outlet,
-  useLocation,
+  useNavigate,
 } from 'react-router-dom'
+import { useWellness } from '../../state/wellnessContext'
 
 const links = [
   {
@@ -41,17 +42,20 @@ const links = [
   },
 ]
 
-const pageNames = {
-  '/': 'Dashboard',
-  '/assessment': 'Assessment',
-  '/results': 'Assessment results',
-  '/history': 'Assessment history',
-  '/profile': 'Your profile',
-}
-
 export default function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const location = useLocation()
+  const navigate = useNavigate()
+  const { profile, logout } = useWellness()
+  const displayName = profile?.displayName ?? 'Loading profile'
+
+  const signOut = async () => {
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      console.error('Logout failed:', error)
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -113,12 +117,17 @@ export default function AppShell() {
             </span>
 
             <div>
-              <strong>Tanvi</strong>
-              <span>Student</span>
+              <strong>{displayName}</strong>
+              <span>{profile?.userType ?? ''}</span>
             </div>
 
             <Settings size={17} />
           </div>
+
+          <button className="sidebar-logout" onClick={signOut}>
+            <LogOut size={17} />
+            <span>Log out</span>
+          </button>
 
           <p>
             Wellness insights, not medical advice.
@@ -135,37 +144,13 @@ export default function AppShell() {
       )}
 
       <main className="main-area">
-        <header className="topbar">
-          <button
-            className="menu-button"
-            aria-label="Open menu"
-            onClick={() => setDrawerOpen(true)}
-          >
-            <Menu size={21} />
-          </button>
-
-          <div>
-            <p className="eyebrow">
-              {pageNames[location.pathname] || 'WellNexa'}
-            </p>
-            <strong>Good afternoon, Tanvi</strong>
-          </div>
-
-          <div className="topbar__actions">
-            <button
-              className="icon-button"
-              aria-label="Notifications"
-            >
-              <Bell size={19} />
-              <span></span>
-            </button>
-
-            <div className="topbar__user">
-              <span className="avatar">T</span>
-              <span>Tanvi</span>
-            </div>
-          </div>
-        </header>
+        <button
+          className="menu-button mobile-menu-trigger"
+          aria-label="Open menu"
+          onClick={() => setDrawerOpen(true)}
+        >
+          <Menu size={21} />
+        </button>
 
         <div className="page">
           <Outlet />

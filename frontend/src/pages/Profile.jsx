@@ -10,25 +10,25 @@ import {
   UserRound,
 } from 'lucide-react'
 import { Card, Pill } from '../components/ui'
-import { useWellness } from '../state/WellnessContext'
+import { useWellness } from '../state/wellnessContext'
 
 const preferences = [
   {
     id: 'face',
     label: 'Facial analysis',
-    description: 'Use visual expression signals',
+    description: 'Opt-in expression analysis',
     icon: Camera,
   },
   {
     id: 'voice',
     label: 'Voice analysis',
-    description: 'Use vocal characteristics',
+    description: 'Optional local speech-emotion estimate',
     icon: Mic,
   },
   {
     id: 'text',
     label: 'Text analysis',
-    description: 'Use your written reflection',
+    description: 'Optional local emotion analysis of your reflection',
     icon: SlidersHorizontal,
   },
   {
@@ -40,7 +40,7 @@ const preferences = [
 ]
 
 export default function Profile() {
-  const { preferences: settings, setPreferences } = useWellness()
+  const { profile, preferences: settings, setPreferences, error } = useWellness()
 
   const toggle = (id) =>
     setPreferences((current) => ({
@@ -61,14 +61,16 @@ export default function Profile() {
         </div>
       </section>
 
+      {error && <p role="alert">{error}</p>}
+
       <div className="profile-grid">
         <Card className="profile-card">
           <div className="profile-card__top">
             <span className="profile-avatar">T</span>
 
             <div>
-              <h2>Tanvi</h2>
-              <Pill tone="indigo">Student</Pill>
+              <h2>{profile?.displayName ?? 'Loading profile...'}</h2>
+              <Pill tone="indigo">{profile?.userType ?? 'Profile'}</Pill>
             </div>
           </div>
 
@@ -77,15 +79,14 @@ export default function Profile() {
 
             <div>
               <span>Email</span>
-              <b>tanvi@example.com</b>
+              <b>{profile?.email ?? ''}</b>
             </div>
           </div>
 
           <div className="profile-note">
             <ShieldCheck size={18} />
             <p>
-              Your wellbeing data stays on this device in this frontend
-              prototype.
+              Your profile, preferences, and assessments are stored in the WellNexa database.
             </p>
           </div>
         </Card>
@@ -136,9 +137,7 @@ export default function Profile() {
               <p className="eyebrow">PRIVACY</p>
               <h2>Designed with your privacy in mind</h2>
               <p>
-                Your camera and microphone are used only during an
-                assessment. In this prototype, all signals, preferences,
-                and history remain local to your browser.
+                Camera and microphone access begin only when you start those checks. Captured frames and audio are analyzed by the local Python service and discarded. Your reflection and model summaries are saved with the assessment.
               </p>
 
               <button className="text-link">

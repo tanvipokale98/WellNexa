@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './components/layout/AppShell'
+import Auth from './pages/Auth'
 import Dashboard from './pages/Dashboard'
 import Assessment from './pages/Assessment'
 import Results from './pages/Results'
@@ -8,6 +9,7 @@ import Profile from './pages/Profile'
 import './App.css'
 import './assessment.css'
 import './polish.css'
+import { useWellness } from './state/wellnessContext'
 
 /*
 function LegacyStarter() {
@@ -126,8 +128,60 @@ function LegacyStarter() {
 }
 */
 
+function SessionLoading() {
+  return <main className="auth-main"><p role="status">Checking your session...</p></main>
+}
+
+function GuestRoute() {
+  const { authStatus } = useWellness()
+  if (authStatus === 'checking') return <SessionLoading />
+  if (authStatus === 'authenticated') return <Navigate to="/" replace />
+  return <Auth />
+}
+
+function ProtectedRoutes() {
+  const { authStatus, error, refreshSession } = useWellness()
+  const location = useLocation()
+
+  if (authStatus === 'checking') return <SessionLoading />
+  if (authStatus === 'error') {
+    return (
+      <main className="auth-main">
+        <section className="auth-form-wrap">
+          <h2>Could not check your session</h2>
+          <p className="auth-intro">{error}</p>
+          <button className="auth-submit" onClick={() => refreshSession().catch(() => {})}>
+            Try again
+          </button>
+        </section>
+      </main>
+    )
+  }
+  if (authStatus !== 'authenticated') {
+    return <Navigate to="/login" state={{ from: location }} replace />
+  }
+
+  return <Outlet />
+}
+
 function App() {
-  return <Routes><Route element={<AppShell/>}><Route path="/" element={<Dashboard/>}/><Route path="/assessment" element={<Assessment/>}/><Route path="/results" element={<Results/>}/><Route path="/history" element={<History/>}/><Route path="/profile" element={<Profile/>}/></Route><Route path="*" element={<Navigate to="/" replace/>}/></Routes>
+  return (
+    <Routes>
+      <Route path="/login" element={<GuestRoute />} />
+      <Route path="/signup" element={<GuestRoute />} />
+      <Route element={<ProtectedRoutes />}>
+        <Route element={<AppShell />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/assessment" element={<Assessment />} />
+          <Route path="/results" element={<Results />} />
+          <Route path="/history" element={<History />} />
+          <Route path="/history/:assessmentId" element={<History />} />
+          <Route path="/profile" element={<Profile />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
 }
 
 export default App
